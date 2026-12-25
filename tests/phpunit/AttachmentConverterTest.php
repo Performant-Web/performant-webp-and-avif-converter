@@ -112,6 +112,55 @@ class AttachmentConverterTest extends WP_UnitTestCase {
 		$this->assertNull( Record::skipped( $id ) );
 	}
 
+	/**
+	 * An attachment that was converted and is then replaced by an animated GIF loses its old record (#26).
+	 */
+	public function test_animated_replacement_drops_the_old_record() {
+		$this->require_format( 'webp' );
+		$id = Attachments::create( 'photo.jpg' );
+		AttachmentConverter::convert( $id );
+		$this->assertNotNull( Record::get( $id ) );
+
+		$upload = wp_upload_dir();
+		$dest   = $upload['path'] . '/' . wp_unique_filename( $upload['path'], 'replaced.gif' );
+		copy( Attachments::fixture_path( 'animated.gif' ), $dest );
+		update_attached_file( $id, $dest );
+		wp_update_post(
+			array(
+				'ID'             => $id,
+				'post_mime_type' => 'image/gif',
+			)
+		);
+
+		$result = AttachmentConverter::convert( $id );
+
+		$this->assertSame( 'skipped', $result['status'] );
+		$this->assertNull( Record::get( $id ) );
+		$this->assertSame( 'animated', Record::skipped( $id )['reason'] );
+	}
+
+	/**
+	 * A rebuild that throws half-way drops the old record too, so the original is served until the next run (#26).
+	 */
+	public function test_failed_rebuild_drops_the_old_record() {
+		$this->require_format( 'webp' );
+		$id = Attachments::create( 'photo.jpg' );
+		AttachmentConverter::convert( $id );
+		$this->assertNotNull( Record::get( $id ) );
+
+		add_filter(
+			'perfconv_quality',
+			static function () {
+				throw new \RuntimeException( 'boom' );
+			}
+		);
+		$result = AttachmentConverter::convert( $id );
+
+		$this->assertSame( 'skipped', $result['status'] );
+		$this->assertNull( Record::get( $id ) );
+		$this->assertSame( 'error', Record::skipped( $id )['reason'] );
+	}
+
 	public function test_a_throwing_step_is_stored_as_error() {
 		$this->require_format( 'webp' );
 		$id = Attachments::create( 'photo.jpg' );
