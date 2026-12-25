@@ -7,6 +7,8 @@
 
 namespace Performant\ImageConversion;
 
+use Performant\ImageConversion\Core;
+
 /**
  * Activation writes nothing. Deactivation stops our scheduled work and keeps all data. Uninstall removes
  * our data unless the owner ticked "keep data". Originals are never touched here.
@@ -19,7 +21,8 @@ final class Lifecycle {
 	 * Activation leaves no trace on a fresh install: no option, no meta, no schedule (SPEC §14).
 	 */
 	public static function activate(): void {
-		// Intentionally empty. Upload conversion is on by default because Settings falls back to its defaults.
+		// Nothing is written. A run left in progress is scheduled again; on a fresh site there is none.
+		Core\Jobs::resume();
 	}
 
 	/**
@@ -50,6 +53,13 @@ final class Lifecycle {
 		$stored = self::stored();
 		foreach ( $stored['options'] as $option ) {
 			delete_option( $option );
+		}
+		// One lock option per job name, so they are found by prefix.
+		global $wpdb;
+		// Direct query: no API lists options by prefix; this runs once, at uninstall, and a cache would be stale.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'perfconv_lock_' ) . '%' ) ) as $lock ) {
+			delete_option( $lock );
 		}
 		foreach ( $stored['transients'] as $transient ) {
 			delete_transient( $transient );

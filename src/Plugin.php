@@ -7,6 +7,8 @@
 
 namespace Performant\ImageConversion;
 
+use Performant\ImageConversion\Core;
+
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
  */
@@ -29,6 +31,7 @@ final class Plugin {
 		self::$booted = true;
 
 		Convert\UploadHook::register();
+		Core\Jobs::init();
 
 		/**
 		 * Fires once the plugin has booted.
