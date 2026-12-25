@@ -125,4 +125,35 @@ class RecordTest extends WP_UnitTestCase {
 
 		$this->assertSame( $before, $wpdb->num_queries );
 	}
+
+	public function test_counts_runs_one_query_and_ignores_pdfs_and_trash() {
+		$converted = Attachments::create( 'photo.jpg' );
+		$skipped   = Attachments::create( 'alpha.png' );
+		Attachments::create( 'panorama.jpg' );
+		$trashed = Attachments::create( 'one-pixel.png' );
+		Record::save( $trashed, $this->sample_record( 'one-pixel.png' ) );
+		wp_update_post(
+			array(
+				'ID'          => $trashed,
+				'post_status' => 'trash',
+			)
+		);
+		self::factory()->attachment->create( array( 'post_mime_type' => 'application/pdf' ) );
+		Record::save( $converted, $this->sample_record( 'photo.jpg' ) );
+		Record::skip( $skipped, 'not_smaller' );
+
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		$counts = Record::counts();
+
+		$this->assertSame( 1, $wpdb->num_queries - $before );
+		$this->assertSame(
+			array(
+				'total'     => 3,
+				'converted' => 1,
+				'skipped'   => 1,
+			),
+			$counts
+		);
+	}
 }
