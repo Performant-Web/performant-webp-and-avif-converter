@@ -7,6 +7,7 @@
 
 namespace Performant\ImageConversion\Tests\Core;
 
+use Performant\ImageConversion\Core\Events;
 use Performant\ImageConversion\Core\Jobs;
 use Performant\ImageConversion\Lifecycle;
 use RuntimeException;
@@ -44,6 +45,7 @@ class JobsTest extends WP_UnitTestCase {
 		$this->throw_on   = 0;
 		$this->after_item = null;
 		delete_option( Jobs::OPTION );
+		delete_option( Events::OPTION );
 		wp_clear_scheduled_hook( Jobs::HOOK, array( 'test' ) );
 		Jobs::register(
 			'test',
@@ -151,6 +153,54 @@ class JobsTest extends WP_UnitTestCase {
 			Jobs::run_step( 'bad' );
 		}
 		$this->assertSame( 'cancelled', Jobs::status( 'bad' )['state'] );
+
+		$failures = $this->job_failures();
+		$this->assertCount( 1, $failures );
+		$this->assertStringContainsString( 'bad', $failures[0]['message'] );
+		$this->assertStringContainsString( 'always', $failures[0]['message'] );
+		$this->assertStringContainsString( 'cursor', $failures[0]['message'] );
+	}
+
+	public function test_two_failures_then_a_success_keep_the_job_running() {
+		$throws = 2;
+		Jobs::register(
+			'flaky',
+			array(
+				'batch'    => 1,
+				'callback' => static function ( $cursor ) use ( &$throws ) {
+					if ( $throws > 0 ) {
+						--$throws;
+						throw new RuntimeException( 'not yet' );
+					}
+					return array(
+						'cursor' => (int) $cursor + 1,
+						'done'   => 1,
+					);
+				},
+			)
+		);
+		Jobs::start( 'flaky' );
+		for ( $i = 0; $i < 3; $i++ ) {
+			Jobs::run_step( 'flaky' );
+		}
+
+		$this->assertSame( 'running', Jobs::status( 'flaky' )['state'] );
+		$this->assertSame( 1, Jobs::status( 'flaky' )['done'] );
+		$this->assertSame( array(), $this->job_failures() );
+	}
+
+	/**
+	 * The event log's job failures, newest first.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function job_failures(): array {
+		return array_values(
+			array_filter(
+				Events::recent( 1000 ),
+				static fn( $entry ) => 'job' === $entry['type']
+			)
+		);
 	}
 
 	public function test_the_run_option_is_not_autoloaded() {

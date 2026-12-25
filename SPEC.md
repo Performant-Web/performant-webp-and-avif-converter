@@ -180,7 +180,7 @@ How these were chosen: from what people type (research file), not measured; no k
 | 4 | `Convert\SizeCheck` | Keeps a copy only if smaller than its source; deletes it otherwise | Converter |
 | 5 | `Convert\AttachmentConverter` | Converts one attachment: the original and every size, all formats; writes the record | 2, 3, 4 |
 | 6 | `Convert\UploadHook` | On `wp_generate_attachment_metadata`, converts the new attachment | 5 |
-| 7 | `Batch\BulkRun` | The bulk job on the job runner (C5): one attachment per step, progress, resume, cancel | 5, C5 |
+| 7 | `Batch\BulkRun` | The bulk job on the job runner (C5): one attachment per step, progress, resume, cancel; a step that fails 3 times in a row stops the run and logs why | 5, C5 |
 | 8 | `Batch\SkipLog` | Records each skip and failure with a reason code (C6) | C6 |
 | 9 | `Store\Record` | Reads and writes the per-attachment record in attachment meta | |
 | 10 | `Serve\Rewriter` | Wraps `<img>` in `<picture>` on the front end | 9 |
@@ -201,6 +201,7 @@ How these were chosen: from what people type (research file), not measured; no k
 | Settings (on upload, WebP quality, AVIF quality, formats on or off) | one option `perfconv_settings`, autoload off | on upload on; WebP 80; AVIF 60 (defaults to be confirmed by test, §15.2) | yes |
 | Server support result | transient `perfconv_probe`, 24 hours | none | yes |
 | Bulk run state (cursor, counts, cancel flag) | one option `perfconv_run`, autoload off, via the job runner (C5) | none | yes |
+| Job locks | options `perfconv_lock_<job>`, autoload off, expire after the step | none | yes, by the prefix `perfconv_lock_`, unless keep data |
 | Log of failures | the event log (C6) with retention and row cap | 30 days, 1,000 rows | yes |
 
 Converted files live next to the original with `.webp` and `.avif` appended to the full file name, so the name never collides with a user's own `photo.webp`.
