@@ -76,15 +76,13 @@ class Guard {
 		if ( 'image/gif' === $mime ) {
 			return self::gif_frames( $path ) > 1;
 		}
+		if ( 'image/png' === $mime ) {
+			return self::png_animated( $path );
+		}
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file, bounded read.
 		$head = file_get_contents( $path, false, null, 0, self::SCAN_LIMIT );
 		if ( false === $head ) {
 			return false;
-		}
-		if ( 'image/png' === $mime ) {
-			$actl = strpos( $head, 'acTL' );
-			$idat = strpos( $head, 'IDAT' );
-			return false !== $actl && ( false === $idat || $actl < $idat );
 		}
 		return 0 === strpos( $head, 'RIFF' ) && 'WEBP' === substr( $head, 8, 4 ) && false !== strpos( $head, 'ANIM' );
 	}
@@ -95,33 +93,89 @@ class Guard {
 	 * @param string $path Absolute path.
 	 */
 	private static function gif_frames( string $path ): int {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file, bounded read.
-		$data = file_get_contents( $path, false, null, 0, self::SCAN_LIMIT );
-		if ( false === $data || strlen( $data ) < 13 || 0 !== strpos( $data, 'GIF' ) ) {
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- Streams the file in place; nothing is decoded and memory stays flat.
+		$handle = fopen( $path, 'rb' );
+		if ( false === $handle ) {
 			return 0;
 		}
-		$len    = strlen( $data );
-		$pos    = 13 + self::table_size( ord( $data[10] ) );
 		$frames = 0;
-		while ( $frames < 2 && $pos < $len ) {
-			$type = $data[ $pos++ ];
-			if ( ',' === $type ) {
-				++$frames;
-				if ( $pos + 9 > $len ) {
+		$header = fread( $handle, 13 );
+		if ( is_string( $header ) && 13 === strlen( $header ) && 0 === strpos( $header, 'GIF' ) ) {
+			fseek( $handle, self::table_size( ord( $header[10] ) ), SEEK_CUR );
+			while ( $frames < 2 ) {
+				$type = fread( $handle, 1 );
+				if ( ',' === $type ) {
+					++$frames;
+					$descriptor = fread( $handle, 9 );
+					if ( ! is_string( $descriptor ) || 9 !== strlen( $descriptor ) ) {
+						break;
+					}
+					fseek( $handle, self::table_size( ord( $descriptor[8] ) ) + 1, SEEK_CUR ); // Colour table, LZW code size.
+				} elseif ( '!' === $type ) {
+					fread( $handle, 1 ); // Extension label.
+				} else {
+					break; // Trailer, end of file, or a byte that is not a block.
+				}
+				self::skip_sub_blocks( $handle );
+			}
+		}
+		fclose( $handle );
+		// phpcs:enable WordPress.WP.AlternativeFunctions
+		return $frames;
+	}
+
+	/**
+	 * Whether a PNG has an acTL chunk before its first IDAT. Walks the chunk headers and seeks past
+	 * each chunk's data, so a large chunk before acTL cannot hide the animation.
+	 *
+	 * @param string $path Absolute path.
+	 */
+	private static function png_animated( string $path ): bool {
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- Streams the file in place; nothing is decoded and memory stays flat.
+		$handle   = fopen( $path, 'rb' );
+		$animated = false;
+		if ( false !== $handle && "\x89PNG\r\n\x1a\n" === fread( $handle, 8 ) ) {
+			while ( true ) {
+				$chunk = fread( $handle, 8 );
+				if ( ! is_string( $chunk ) || 8 !== strlen( $chunk ) ) {
 					break;
 				}
-				$pos += 9 + self::table_size( ord( $data[ $pos + 8 ] ) ) + 1; // Descriptor, colour table, LZW code size.
-			} elseif ( '!' === $type ) {
-				++$pos; // Extension label.
-			} else {
+				$head = unpack( 'Nlength/a4type', $chunk );
+				if ( false === $head ) {
+					break;
+				}
+				if ( 'acTL' === $head['type'] ) {
+					$animated = true;
+					break;
+				}
+				if ( 'IDAT' === $head['type'] ) {
+					break;
+				}
+				fseek( $handle, $head['length'] + 4, SEEK_CUR ); // Chunk data, then its CRC.
+			}
+		}
+		if ( false !== $handle ) {
+			fclose( $handle );
+		}
+		// phpcs:enable WordPress.WP.AlternativeFunctions
+		return $animated;
+	}
+
+	/**
+	 * Skips GIF sub-blocks up to and including the zero-length terminator.
+	 *
+	 * @param resource $handle An open file handle.
+	 */
+	private static function skip_sub_blocks( $handle ): void {
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- Streams the file in place; see gif_frames().
+		while ( true ) {
+			$size = fread( $handle, 1 );
+			if ( ! is_string( $size ) || '' === $size || "\x00" === $size ) {
 				break;
 			}
-			while ( $pos < $len && 0 !== ord( $data[ $pos ] ) ) { // Sub-blocks.
-				$pos += ord( $data[ $pos ] ) + 1;
-			}
-			++$pos;
+			fseek( $handle, ord( $size ), SEEK_CUR );
 		}
-		return $frames;
+		// phpcs:enable WordPress.WP.AlternativeFunctions
 	}
 
 	/**
