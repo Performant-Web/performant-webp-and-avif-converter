@@ -90,6 +90,38 @@ final class Remover {
 	}
 
 	/**
+	 * Removes `<source>.webp` and `<source>.avif` next to the attachment's own sources when no record lists them,
+	 * for example after a failed rebuild lost the record. Only for attachments with our meta: the same names next
+	 * to other images may be another converter's.
+	 *
+	 * @param int $id Attachment ID.
+	 * @return int Files removed.
+	 */
+	public static function remove_strays( int $id ): int {
+		if ( null === Record::get( $id ) && null === Record::skipped( $id ) ) {
+			return 0;
+		}
+		$count   = 0;
+		$allowed = self::sources( $id, true );
+		foreach ( $allowed as $source ) {
+			foreach ( array( '.webp', '.avif' ) as $suffix ) {
+				$path = $source . $suffix;
+				if ( ! file_exists( $path ) || ! self::is_ours( $path, $allowed ) ) {
+					continue;
+				}
+				wp_delete_file( $path );
+				clearstatcache( true, $path );
+				if ( file_exists( $path ) ) {
+					Events::failure( 'remove', 'Could not delete ' . basename( $path ), array( 'object_id' => $id ) );
+				} else {
+					++$count;
+				}
+			}
+		}
+		return $count;
+	}
+
+	/**
 	 * Starts the "Remove all" job.
 	 *
 	 * @return string The run id.

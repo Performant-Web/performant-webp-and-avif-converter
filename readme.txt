@@ -33,3 +33,4 @@ Each skipped image is listed with its reason and, where there is one, a fix:
 = 0.1.0 =
 * In development.
 * A background job that fails 3 times in a row stops and says why in the event log; uninstall also removes the job locks.
+* Uninstall removes the WebP and AVIF copies it made, then its data, unless "keep data" is ticked. Originals are never touched, and `.webp` or `.avif` files next to images it never handled stay.

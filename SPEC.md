@@ -195,7 +195,7 @@ How these were chosen: from what people type (research file), not measured; no k
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
-| Converted files `*.webp`, `*.avif` | uploads folder, next to each source (`photo.jpg.webp`) | none | yes, every one recorded; then a scan for strays with our suffix pattern whose source exists |
+| Converted files `*.webp`, `*.avif` | uploads folder, next to each source (`photo.jpg.webp`) | none | yes, every one recorded; then `<source>.webp` and `<source>.avif` next to each source of an attachment that carries our meta (strays whose record was lost). The same names next to other images stay: another converter may have made them |
 | Per-attachment record (formats and sizes made, bytes before and after, quality used, time) | post meta `_perfconv_record` | none | yes |
 | Per-attachment skip reason | post meta `_perfconv_skip` | none | yes |
 | Settings (on upload, WebP quality, AVIF quality, formats on or off) | one option `perfconv_settings`, autoload off | on upload on; WebP 80; AVIF 60 (defaults to be confirmed by test, §15.2) | yes |
@@ -292,7 +292,7 @@ Edge cases to test: empty library; a library with 1 image; an attachment whose f
 - **First run:** nothing is converted until the owner presses "Convert all"; upload conversion is on from install. This is the owner's choice: the screen says it.
 - **Upgrade:** versioned, idempotent migrations (C12). v0.1 has none. A later version that changes the record shape migrates it in resumable steps.
 - **Deactivate:** removes the rewriting (the page returns the original markup). Keeps converted files and records. A run in progress is paused and resumes when the plugin is active again. Nothing is lost.
-- **Uninstall:** removes every converted file we recorded, all `_perfconv_*` meta, both options, the transient and the log, unless "keep data" is ticked. With "keep data", the files stay on disk but with no plugin they are not served. A scan for leftovers (STANDARDS §5.3) is a test. Originals are never touched.
+- **Uninstall:** removes every converted file we recorded (and our strays, §9), attachment by attachment in pages of 200 IDs in the one uninstall request, before it removes all `_perfconv_*` meta, both options, the transient and the log, unless "keep data" is ticked. With "keep data", the files stay on disk but with no plugin they are not served. A scan for leftovers (STANDARDS §5.3) is a test. Originals are never touched.
 
 ## 15. Open questions
 
