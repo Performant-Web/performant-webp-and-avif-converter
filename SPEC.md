@@ -228,6 +228,7 @@ Converted files live next to the original with `.webp` and `.avif` appended to t
 | `src/Files/*` | F6, F8, uninstall (§14) | administrator |
 | `src/Admin/Screen`, `src/Rest/*` | F1, F3, F4, F6, F7, F8 | administrator; editor and subscriber must be refused |
 | `src/Cli/Command` | F9 | administrator (CLI) |
+| `src/Settings` | F7, F2, F3 (the options and filters they read) | administrator (screen and REST check it) |
 
 ## 10. Performance budget
 
