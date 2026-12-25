@@ -8,12 +8,21 @@
 namespace Performant\ImageConversion\Tests;
 
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Settings;
 use WP_UnitTestCase;
 
 /**
  * Covers the fixtures and Attachments (SPEC §12).
  */
 class LabTest extends WP_UnitTestCase {
+
+	/**
+	 * Uploads here are plain attachments: the upload hook is off so each test converts on purpose.
+	 */
+	protected function setUp(): void {
+		parent::setUp();
+		update_option( Settings::OPTION, array( 'on_upload' => false ) );
+	}
 
 	/**
 	 * Fixture, width, height, mime type.
