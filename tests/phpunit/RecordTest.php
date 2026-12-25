@@ -9,12 +9,21 @@ namespace Performant\ImageConversion\Tests;
 
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Settings;
 use WP_UnitTestCase;
 
 /**
  * Covers Store\Record.
  */
 class RecordTest extends WP_UnitTestCase {
+
+	/**
+	 * Uploads here are plain attachments: the upload hook is off so each test converts on purpose.
+	 */
+	protected function setUp(): void {
+		parent::setUp();
+		update_option( Settings::OPTION, array( 'on_upload' => false ) );
+	}
 
 	/**
 	 * A record shaped as SPEC §9 describes: one size with a WebP copy and a skipped AVIF.

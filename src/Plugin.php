@@ -28,6 +28,8 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		Convert\UploadHook::register();
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
