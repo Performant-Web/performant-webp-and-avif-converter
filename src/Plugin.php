@@ -34,6 +34,7 @@ final class Plugin {
 		Core\Jobs::init();
 		Batch\BulkRun::register();
 		Files\Remover::register();
+		Files\Checker::register();
 		Serve\Rewriter::register();
 
 		/**
