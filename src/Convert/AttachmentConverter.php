@@ -9,6 +9,7 @@ namespace Performant\ImageConversion\Convert;
 
 use Performant\ImageConversion\Batch\SkipLog;
 use Performant\ImageConversion\Capability\Probe;
+use Performant\ImageConversion\Files\Remover;
 use Performant\ImageConversion\Settings;
 use Performant\ImageConversion\Store\Record;
 
@@ -64,7 +65,10 @@ class AttachmentConverter {
 			return self::result( 'skipped', 0, 0 );
 		}
 
-		// A rebuild starts from nothing, so a stale record or skip never survives.
+		// A rebuild starts from nothing, so a stale record, skip or copy of a dropped size never survives.
+		if ( null !== Record::get( $id ) ) {
+			Remover::remove_files( $id, true );
+		}
 		$sizes   = array();
 		$made    = 0;
 		$skipped = 0;

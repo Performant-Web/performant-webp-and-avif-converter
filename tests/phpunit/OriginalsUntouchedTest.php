@@ -8,6 +8,8 @@
 namespace Performant\ImageConversion\Tests;
 
 use Performant\ImageConversion\Convert\AttachmentConverter;
+use Performant\ImageConversion\Core\Jobs;
+use Performant\ImageConversion\Files\Remover;
 use Performant\ImageConversion\Tests\Lab\Attachments;
 use WP_UnitTestCase;
 
@@ -40,6 +42,25 @@ class OriginalsUntouchedTest extends WP_UnitTestCase {
 
 		AttachmentConverter::convert( $id );
 
+		$this->assertSame( $before, Attachments::hashes( $id ) );
+	}
+
+	public function test_removing_copies_leaves_the_originals_alone() {
+		Remover::register();
+		$id     = Attachments::create( 'photo.jpg' );
+		$before = Attachments::hashes( $id );
+		AttachmentConverter::convert( $id );
+
+		Remover::remove( $id );
+		$this->assertSame( $before, Attachments::hashes( $id ) );
+
+		AttachmentConverter::convert( $id );
+		delete_option( Jobs::OPTION );
+		Remover::start_all();
+		$i = 0;
+		while ( $i++ < 10 && 'running' === Jobs::status( Remover::JOB )['state'] ) {
+			Jobs::run_step( Remover::JOB );
+		}
 		$this->assertSame( $before, Attachments::hashes( $id ) );
 	}
 }
