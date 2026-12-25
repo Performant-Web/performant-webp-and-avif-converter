@@ -8,6 +8,7 @@
 namespace Performant\ImageConversion;
 
 use Performant\ImageConversion\Core;
+use Performant\ImageConversion\Files\Remover;
 
 /**
  * Activation writes nothing. Deactivation stops our scheduled work and keeps all data. Uninstall removes
@@ -16,6 +17,11 @@ use Performant\ImageConversion\Core;
 final class Lifecycle {
 
 	private const HOOK_PREFIX = 'perfconv_';
+
+	/**
+	 * Attachment IDs read per query while removing files at uninstall.
+	 */
+	private const PAGE = 200;
 
 	/**
 	 * Activation leaves no trace on a fresh install: no option, no meta, no schedule (SPEC §14).
@@ -50,6 +56,7 @@ final class Lifecycle {
 		if ( self::keeps_data() ) {
 			return;
 		}
+		self::remove_files();
 		$stored = self::stored();
 		foreach ( $stored['options'] as $option ) {
 			delete_option( $option );
@@ -65,6 +72,48 @@ final class Lifecycle {
 		foreach ( $stored['meta'] as $key ) {
 			delete_post_meta_by_key( $key );
 		}
+	}
+
+	/**
+	 * Removes the converted files and our strays of every attachment with our meta, before the meta that lists
+	 * them goes. Runs in the one uninstall request: the plugin's job runner and cron are going away (SPEC §14).
+	 */
+	private static function remove_files(): void {
+		$after = 0;
+		do {
+			$ids  = self::ids_after( $after );
+			$full = count( $ids ) === self::PAGE;
+			foreach ( $ids as $id ) {
+				Remover::remove_strays( $id ); // First: remove() deletes the meta that marks the attachment as ours.
+				Remover::remove( $id );
+				$after = $id;
+			}
+			if ( function_exists( 'wp_cache_flush_runtime' ) ) {
+				wp_cache_flush_runtime(); // Keeps memory flat on a large library.
+			}
+		} while ( $full );
+	}
+
+	/**
+	 * The next page of attachment IDs above $after with a record or a skip reason.
+	 *
+	 * @param int $after Last ID handled.
+	 * @return int[]
+	 */
+	private static function ids_after( int $after ): array {
+		global $wpdb;
+		// Direct query: no API lists posts by one of two meta keys in ID pages; runs once, at uninstall.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN (%s, %s) AND post_id > %d ORDER BY post_id ASC LIMIT %d",
+				'_perfconv_record',
+				'_perfconv_skip',
+				$after,
+				self::PAGE
+			)
+		);
+		return array_map( 'intval', (array) $ids );
 	}
 
 	/**

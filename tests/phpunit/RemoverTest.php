@@ -12,6 +12,7 @@ use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Core\Events;
 use Performant\ImageConversion\Core\Jobs;
 use Performant\ImageConversion\Files\Remover;
+use Performant\ImageConversion\Lifecycle;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
 use WP_UnitTestCase;
@@ -111,5 +112,31 @@ class RemoverTest extends WP_UnitTestCase {
 		AttachmentConverter::convert( $id );
 
 		$this->assertFileDoesNotExist( dirname( (string) get_attached_file( $id ) ) . '/' . $gone . '.webp' );
+	}
+	public function test_remove_strays_deletes_an_unrecorded_copy_next_to_a_skipped_attachment() {
+		$id = Attachments::create( 'photo.jpg' );
+		Remover::remove( $id ); // The upload hook may have converted it already.
+		$stray = (string) get_attached_file( $id ) . '.webp';
+		file_put_contents( $stray, 'x' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		Record::skip( $id, 'larger' );
+
+		$this->assertSame( 1, Remover::remove_strays( $id ) );
+		$this->assertFileDoesNotExist( $stray );
+		$this->assertFileExists( (string) get_attached_file( $id ) );
+	}
+
+	public function test_a_stray_next_to_an_attachment_without_our_meta_remains_after_uninstall() {
+		$id = Attachments::create( 'photo.jpg' );
+		Remover::remove( $id ); // The upload hook may have converted it already.
+		$stray = (string) get_attached_file( $id ) . '.webp';
+		file_put_contents( $stray, 'x' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		Record::clear_skip( $id );
+		$this->assertNull( Record::get( $id ) );
+		$this->assertNull( Record::skipped( $id ) );
+
+		Lifecycle::uninstall();
+
+		$this->assertFileExists( $stray );
+		wp_delete_file( $stray );
 	}
 }

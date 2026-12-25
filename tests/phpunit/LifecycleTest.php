@@ -7,7 +7,11 @@
 
 namespace Performant\ImageConversion\Tests;
 
+use Performant\ImageConversion\Capability\Probe;
+use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Lifecycle;
+use Performant\ImageConversion\Store\Record;
+use Performant\ImageConversion\Tests\Lab\Attachments;
 use WP_UnitTestCase;
 
 /**
@@ -118,6 +122,66 @@ class LifecycleTest extends WP_UnitTestCase {
 			$this->assert_everything_gone();
 			restore_current_blog();
 		}
+	}
+
+	public function test_uninstall_removes_the_copies_of_converted_attachments() {
+		$ids = $this->converted_pair();
+
+		Lifecycle::uninstall();
+
+		foreach ( $ids as $id ) {
+			$this->assertSame( array(), Attachments::copies( $id ) );
+			foreach ( Lifecycle::stored()['meta'] as $key ) {
+				$this->assertSame( '', get_post_meta( $id, $key, true ), $key );
+			}
+		}
+	}
+
+	public function test_uninstall_with_keep_data_on_leaves_every_copy_and_its_meta() {
+		$ids = $this->converted_pair();
+		update_option( 'perfconv_settings', array( 'keep_data' => true ) );
+		$copies = array_map( array( Attachments::class, 'copies' ), $ids );
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( $copies, array_map( array( Attachments::class, 'copies' ), $ids ) );
+		foreach ( $ids as $id ) {
+			$this->assertNotNull( Record::get( $id ) );
+		}
+	}
+
+	public function test_uninstall_removes_a_sub_sites_copies_on_multisite() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs multisite: run by bin/check --gate (multisite run).' );
+		}
+		$other_site = self::factory()->blog->create();
+		switch_to_blog( $other_site );
+		$ids = $this->converted_pair();
+
+		Lifecycle::uninstall();
+
+		foreach ( $ids as $id ) {
+			$this->assertSame( array(), Attachments::copies( $id ) );
+			$this->assertNull( Record::get( $id ) );
+		}
+		restore_current_blog();
+	}
+
+	/**
+	 * Two converted attachments, each with copies on disk.
+	 *
+	 * @return int[]
+	 */
+	private function converted_pair(): array {
+		if ( ! Probe::can( 'webp' ) ) {
+			$this->markTestSkipped( 'This server cannot encode webp.' );
+		}
+		$ids = array( Attachments::create( 'photo.jpg' ), Attachments::create( 'photo.jpg' ) );
+		foreach ( $ids as $id ) {
+			AttachmentConverter::convert( $id );
+			$this->assertNotSame( array(), Attachments::copies( $id ) );
+		}
+		return $ids;
 	}
 
 	/**
