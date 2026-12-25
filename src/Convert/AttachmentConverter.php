@@ -27,6 +27,8 @@ class AttachmentConverter {
 		try {
 			return self::run( $id, $metadata );
 		} catch ( \Throwable $e ) {
+			// A half-finished rebuild must not leave a record that no longer matches the files.
+			Record::delete( $id );
 			Record::skip( $id, 'error', $e->getMessage() );
 			return self::result( 'skipped', 0, 0 );
 		}
@@ -56,6 +58,7 @@ class AttachmentConverter {
 
 		$full = $sources['full']['path'] ?? '';
 		if ( '' !== $full && Guard::is_animated( $full, $mime ) ) {
+			Record::delete( $id );
 			Record::skip( $id, 'animated' );
 			return self::result( 'skipped', 0, 0 );
 		}
