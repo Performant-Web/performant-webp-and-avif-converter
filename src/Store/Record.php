@@ -140,4 +140,36 @@ final class Record {
 		}
 		return $paths;
 	}
+
+	/**
+	 * Image attachments, how many have copies and how many were skipped, from one query (SPEC §10).
+	 *
+	 * @return array{total: int, converted: int, skipped: int}
+	 */
+	public static function counts(): array {
+		global $wpdb;
+		// One aggregate over a LEFT JOIN; a live count, so no cache. Constants only, nothing from a request.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT COUNT(DISTINCT p.ID) AS total,
+					COUNT(DISTINCT CASE WHEN m.meta_key = %s THEN p.ID END) AS converted,
+					COUNT(DISTINCT CASE WHEN m.meta_key = %s THEN p.ID END) AS skipped
+				FROM {$wpdb->posts} p
+				LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key IN (%s, %s)
+				WHERE p.post_type = 'attachment' AND p.post_status <> 'trash'
+				AND p.post_mime_type IN ('image/jpeg','image/png','image/gif')",
+				self::META_RECORD,
+				self::META_SKIP,
+				self::META_RECORD,
+				self::META_SKIP
+			),
+			ARRAY_A
+		);
+		return array(
+			'total'     => (int) ( $row['total'] ?? 0 ),
+			'converted' => (int) ( $row['converted'] ?? 0 ),
+			'skipped'   => (int) ( $row['skipped'] ?? 0 ),
+		);
+	}
 }

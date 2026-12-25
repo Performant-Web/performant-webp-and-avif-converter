@@ -36,6 +36,7 @@ final class Plugin {
 		Files\Remover::register();
 		Files\Checker::register();
 		Serve\Rewriter::register();
+		Rest\Routes::register();
 
 		/**
 		 * Fires once the plugin has booted.
