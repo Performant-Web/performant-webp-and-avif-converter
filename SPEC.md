@@ -1,0 +1,311 @@
+# SPEC: Performant WebP and AVIF Converter
+
+<!-- This file moves to a public repo. Facts about other plugins only: nothing about the companies behind them, and nothing about our plans. -->
+
+| Field | Value |
+| --- | --- |
+| Slug | `performant-webp-and-avif-converter` (free on WordPress.org: yes, the plugin API returned "Plugin not found", checked 2026-12-25). The spec file keeps the name `performant-image-conversion` from the research. |
+| Status | approved 2026-12-25 |
+| Category | site-health-performance |
+| Last updated | 2026-12-25 |
+| Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
+| Research | factory `research/performant-image-conversion.md` (figures of 2026-12-25) |
+| Prefix | `perfconv_` (options, hooks, meta); namespace `Performant\ImageConversion`; REST `performant-image-conversion/v1`; CLI `wp webp-avif` |
+
+## 1. One-liner
+
+Makes WebP and AVIF copies of your images on your own server. No account, no credits. Your originals are never changed or deleted.
+
+(131 characters.)
+
+## 2. The problem and who has it
+
+Images are the largest part of most pages. Owners want WebP and AVIF copies, but the best-known tools hold AVIF or the whole job behind paid credits, or break images, or run a bulk job so slowly it fails on a shared host.
+
+| User | Job they hire it for | How they'll judge it |
+| --- | --- | --- |
+| Site owner or store owner | Make pages lighter without a paid plan or an account | Pages get lighter; images still look right; nothing is lost or broken |
+| Developer or agency | Do it on a client's host without surprises | Safe on weak hosts; says plainly what it can't cover; leaves no trace on uninstall |
+
+## 3. Evidence: the pains we fix
+
+Read from the first page of 1 and 2 star reviews on 2026-12-25 (not a full count). The research file has the quotes and counts.
+
+| # | Pain (their words) | Source links | Our answer |
+| --- | --- | --- | --- |
+| P1 | Conversion or AVIF held behind payment: "Unlimited plans DO NOT ALLOW AVIF", "This is 100% paid", "not even a trial of avif? really?" | reviews of [ShortPixel](https://wordpress.org/support/plugin/shortpixel-image-optimiser/reviews/?filter=1), [Imagify](https://wordpress.org/support/plugin/imagify/reviews/?filter=1), [Converter for Media](https://wordpress.org/support/plugin/webp-converter-for-media/reviews/?filter=1) | WebP and AVIF made on the server, no credits (F1, F2) |
+| P2 | Not converting: "Does not convert images to webp", "did not convert all images" | reviews of [Converter for Media](https://wordpress.org/support/plugin/webp-converter-for-media/reviews/?filter=1), [ShortPixel](https://wordpress.org/support/plugin/shortpixel-image-optimiser/reviews/?filter=1) | A run summary that counts converted and skipped, each skip with its reason (F3, F4) |
+| P3 | Broke or lost images: "Images deleted", "Deleted images. Crashed DB", "Creates a lot of duplicate images", "Broke most of the images" | reviews of [Imagify](https://wordpress.org/support/plugin/imagify/reviews/?filter=1), [ShortPixel](https://wordpress.org/support/plugin/shortpixel-image-optimiser/reviews/?filter=1) | Originals are never touched (§6); copies only; one-click removal (F6) |
+| P4 | Bulk too slow or killing the site: "The worst and slowest bulk optimization tool", "Killed my site" | reviews of [Imagify](https://wordpress.org/support/plugin/imagify/reviews/?filter=1) | One image per step, memory guard, resumable (F3) |
+| P5 | Nags and bloat: "Admin bloat", "stop the spam notifications", "They give a lot of popup" | reviews of [Converter for Media](https://wordpress.org/support/plugin/webp-converter-for-media/reviews/?filter=1), [Imagify](https://wordpress.org/support/plugin/imagify/reviews/?filter=1) | No notices outside our screen (STANDARDS N1); one screen |
+| P6 | Makes images bigger (a common cause is keeping a converted file that is not smaller) | research file, from memory of the category; **not yet backed by a quote** | A copy is kept only if smaller (F2) |
+
+## 4. Competitors and our angle
+
+Read 2026-12-25 from the WordPress.org plugin API and the first page of 1 and 2 star reviews.
+
+| Plugin | Active installs | Last updated | Rating | Does well | Falls short |
+| --- | --- | --- | --- | --- | --- |
+| [EWWW Image Optimizer](https://wordpress.org/plugins/ewww-image-optimizer/) | 1,000,000+ | 2026-12-04 | 4.8/5 (1,849) | Broad optimiser, well rated | A full optimiser, much more than conversion |
+| [Imagify](https://wordpress.org/plugins/imagify/) | 900,000+ | 2026-12-21 | 4.3/5 (1,661) | Large user base | Reviews: paid wall, slow bulk, "Killed my site" (§3) |
+| [Smush](https://wordpress.org/plugins/wp-smushit/) | 900,000+ | 2026-12-09 | 4.8/5 (6,054) | Large user base, well rated | Not read in depth |
+| [Converter for Media](https://wordpress.org/plugins/webp-converter-for-media/) | 500,000+ | 2026-12-07 | 4.9/5 (1,115) | Server-side conversion, originals untouched, one-click bulk, removes its files on uninstall (its page) | AVIF is in its paid version (its page); reviews: "Admin bloat", "did not convert all images" |
+| [ShortPixel](https://wordpress.org/plugins/shortpixel-image-optimiser/) | 300,000+ | 2026-12-24 | 4.5/5 (838) | Large user base | Reviews: "Unlimited plans DO NOT ALLOW AVIF", "Images deleted" |
+| [Optimole](https://wordpress.org/plugins/optimole-wp/) | 200,000+ | 2026-12-24 | 4.7/5 (642) | Hosted image service | Not read in depth |
+| [CompressX](https://wordpress.org/plugins/compressx/) | 40,000+ | 2026-10-07 | 5.0/5 (204) | Well rated | Not read in depth |
+
+**Our angle in one sentence:** the server-side, no-account way to get WebP and AVIF, with AVIF free, a bulk run that cannot kill a weak host, and a plain list of what it can't cover.
+
+**Parity with the closest competitor's free version.** The closest is Converter for Media (same method: on the server, no outside service). Read from its WordPress.org page on 2026-12-25. Only the description was read, not its code.
+
+| Their free version | Ours (v0.1 / later / not doing) | Where (§ or F-number) |
+| --- | --- | --- |
+| Converts the whole Media Library to WebP in one run | v0.1 | F3 |
+| Converts new uploads automatically | v0.1 | F1 |
+| Originals never modified | v0.1 | §6 |
+| Converted files kept apart from originals; removed on uninstall | v0.1 (next to the originals, §9) | §14 |
+| Browser gets the better format, original as the fallback | v0.1, through `<picture>` markup only | F5 |
+| AVIF (their paid version) | v0.1, free, where the server can | F2 |
+| Converts images in `/plugins` and `/themes` directories | not doing: only Media Library images | §7 |
+| Server rewrite rules (their loader modes) | not doing: markup only, because rules cannot be written on many managed hosts and break behind CDNs | §7 |
+
+## 5. Search keywords
+
+| Field | Value |
+| --- | --- |
+| Head keyword phrase (in the name) | webp and avif converter |
+| Tags (up to 5) | webp, avif, image converter, images, performance |
+| Other phrases for the readme | convert images to webp, avif wordpress, webp without cdn, serve webp, imagify alternative |
+
+How these were chosen: from what people type (research file), not measured; no keyword volumes exist. The name is five words (NAMING rule 3), starts with "Performant", has no trademark and not the words "WordPress" or "plugin". "Imagify alternative" appears only as a phrase in the readme, never in a tag (WPORG.md).
+
+## 6. Must never
+
+1. **Never change or delete an original file.** Not the full-size file, not WordPress's own sizes, not the `-scaled` or `-rotated` files, not the metadata WordPress wrote for them.
+2. **Never keep a converted file that is not smaller than the file it came from.** It is deleted at once and the image is listed as skipped, with the reason.
+3. **Never convert an animated image** (animated GIF, animated PNG, animated WebP). It is skipped, with the reason.
+4. **Never send anything off the site.** No outside service, no account, no telemetry (STANDARDS N4). The plugin makes no HTTP request.
+5. **Never break an image.** When a converted file is missing, or the format is unsupported, the original is served. The markup is changed only for an image whose copies are recorded.
+6. **Never read or decode an image it cannot hold in memory.** The memory guard (§9) skips it with the reason before decoding.
+7. **Never run bulk work on a normal page load** and never add work to a page that shows no images (STANDARDS N8, §10).
+8. **Never touch images in admin screens, feeds, REST responses or the editor.** Markup is rewritten only on the public front end.
+9. **Never fail silently** (STANDARDS N10). Every skip and failure is recorded with its cause.
+10. **Never remove converted files of an image the owner did not ask about.** "Remove converted files" acts on the chosen image, or on all when asked.
+11. **Never convert on a server that cannot encode the format.** It does not guess; it reads the run-time test (F1).
+
+## 7. Scope
+
+| Capability | In v0.1 |
+| --- | --- |
+| WebP and, where the server can, AVIF copies of the original and each size WordPress made | yes |
+| Convert on upload | yes |
+| Bulk convert the existing library: one image per step, resumable, cancel | yes |
+| Run-time test of what this server can make (WebP, AVIF, neither), shown on the screen | yes |
+| Skipped list with reason (animated, not smaller, too large for memory, unsupported, error) | yes |
+| Serve through `<picture>` with AVIF and WebP `<source>` elements, original `<img>` as the fallback | yes |
+| A plain list of what is not covered, on the screen | yes |
+| Remove converted files for one image, and for all | yes |
+| Quality setting (one number for WebP, one for AVIF; sensible defaults) | yes |
+| WP-CLI: `wp webp-avif convert`, `status`, `remove` | yes |
+| Copy diagnostics (CORE C8) | yes |
+| Delete converted files when an attachment is deleted | yes |
+
+**Not doing (v1), and why:**
+- **Server rewrite rules** (Apache, nginx): cannot be written on many managed hosts and break behind CDNs. Markup only.
+- **CSS backgrounds, plain `<img>` tags printed by builders or themes outside WordPress's image functions, hotlinks, images in custom fields:** these stay as the originals. The screen says so (F5).
+- **Animated images:** skipped (§6.3).
+- **Resizing, compressing originals, or any change to JPEG or PNG:** not this plugin's job and a risk to originals.
+- **Converting `/themes` and `/plugins` images:** only Media Library images.
+- **Outside conversion services or a CDN:** none (§6.4).
+- **Lazy-load, CDN or cache-plugin settings:** we do not touch other plugins (STANDARDS N9).
+
+## 8. User flows and acceptance criteria
+
+1. **F1. See what this server can do.** Open the screen.
+   - [ ] Given a server whose image library can encode WebP but not AVIF, when the screen opens, then it says "This server can make WebP. It cannot make AVIF." and offers WebP only.
+   - [ ] Given a server that can make neither, then the screen says so, with the cause (library, version) and a "Learn more" link, and no conversion runs.
+   - [ ] Given the result of the test, then it comes from a real test encode of a tiny built-in image, run when the screen opens or on "Test again", and stored for 24 hours; never run on a front-end page load.
+2. **F2. Convert on upload.** Upload an image.
+   - [ ] Given a JPEG upload on a server that can make WebP and AVIF, when WordPress finishes making its sizes, then each of the original and every size has a `.webp` and a `.avif` copy next to it (for example `photo-300x200.jpg.webp`), recorded in the attachment's meta.
+   - [ ] Given a converted copy that is not smaller than its source, then it is deleted, nothing is recorded for that format and size, and the skip reason is "not smaller".
+   - [ ] Given an animated GIF, then nothing is made and the skip reason is "animated".
+   - [ ] Given a PNG with transparency, then the WebP and AVIF copies keep the transparency.
+   - [ ] Given a JPEG with EXIF orientation, then the copies show the same way up as the original.
+   - [ ] Given a CMYK JPEG, then the copy is made without wrong colours, or the image is skipped with the reason "colour profile"; never a wrong-coloured copy.
+   - [ ] Given the upload is a non-image (PDF, video), then nothing runs.
+3. **F3. Convert the existing library.** Screen → "Convert all".
+   - [ ] Given 5,000 images, when "Convert all" runs, then each step handles exactly one attachment (all its sizes), the page shows progress (done, skipped, left) and the run finishes without a PHP time-out.
+   - [ ] Given the PHP limit is reached or the request fails mid-run, when the owner returns, then the run resumes from the first unfinished attachment and no attachment is converted twice.
+   - [ ] Given an image whose decoded size would not fit in the available memory (§9), then it is skipped with the reason "too large for this server's memory" before it is decoded, and the run goes on.
+   - [ ] Given the owner presses "Cancel", then the run stops after the current image and nothing is left half-written.
+   - [ ] Given the run is finished, then the skipped list shows each image with its reason, grouped by reason.
+4. **F4. Read the skipped list.** Screen → "Skipped".
+   - [ ] Given skipped images, then each row shows the image, the reason in plain words and, where one exists, a fix.
+   - [ ] Given a skipped image that the owner replaced, then it is tried again on the next run.
+5. **F5. Serve the right file.** A visitor opens a page with images.
+   - [ ] Given an image output by WordPress's image functions (`wp_get_attachment_image`, post content images, featured images) with recorded copies, when the page renders, then it is wrapped in `<picture>` with an AVIF `<source>` first, a WebP `<source>` second (each with a `srcset` that lists the converted size files in the same widths as the original `srcset`, and the same `sizes`), and the original `<img>` unchanged inside.
+   - [ ] Given an image with no recorded copies, then the markup is not changed.
+   - [ ] Given an image already inside a `<picture>`, then it is not wrapped again.
+   - [ ] Given the page is an admin screen, a feed or a REST response, then nothing is rewritten.
+   - [ ] Given a browser that supports neither format, then it shows the original `<img>`.
+   - [ ] Given the `<img>` has `class`, `loading`, `width`, `height` and `data-` attributes (lazy-load, zoom and lightbox hooks), then they remain on the inner `<img>` unchanged.
+   - [ ] Given a WooCommerce product gallery, then zoom and lightbox still work (a Playwright test).
+   - [ ] Given the screen's "Not covered" list, then it names CSS backgrounds, plain `<img>` tags from builders, hotlinks and images in custom fields.
+6. **F6. Remove converted files.** Attachment screen or main screen → "Remove converted files".
+   - [ ] Given one image, when the owner removes its converted files, then only that image's `.webp` and `.avif` files and meta are removed and the original is untouched.
+   - [ ] Given "Remove all", when confirmed, then every converted file in the uploads folder that the plugin recorded is removed, and the originals are byte for byte the same.
+   - [ ] Given an image is deleted from the Media Library, then its converted files are removed with it.
+7. **F7. Settings.** Screen → Settings.
+   - [ ] Given a quality number outside 1 to 100, then it is refused with a message.
+   - [ ] Given "Convert on upload" is switched off, then new uploads are not converted.
+   - [ ] Given the owner has no `manage_options` capability, then the screen and every route are refused.
+8. **F8. Check the files.** Screen → "Check converted files".
+   - [ ] Given a recorded copy whose file was deleted outside the plugin, when the owner runs the check, then that copy is dropped from the record and the page serves the original for that image.
+   - [ ] Given a very large library, then the check runs in resumable steps like F3.
+9. **F9. WP-CLI.** `wp webp-avif convert`.
+   - [ ] Given `wp webp-avif convert --dry-run`, then it lists what it would convert and changes nothing.
+   - [ ] Given `convert` is interrupted and run again, then it resumes and does not convert an image twice.
+
+## 9. Design
+
+**Engine.** WordPress's own image editor (`wp_get_image_editor`: Imagick or GD). `WP_Image_Editor::supports_mime_type()` tells us whether a format is possible; the test encode in F1 confirms it. The plugin brings no image library. Core's `image_editor_output_format` filter (since WordPress 5.8) exists to map an upload's output format; v0.1 does **not** use it to change what WordPress makes for the originals' sizes, because that would change files WordPress owns. We write separate copies.
+
+**Components** (CORE components C1 to C8, C12 and C13 not listed):
+
+| # | Component | Job | Depends on |
+| --- | --- | --- | --- |
+| 1 | `Capability\Probe` | Test-encodes a tiny image in WebP and AVIF; stores the result 24 hours | image editor |
+| 2 | `Convert\Converter` | Makes one copy of one file in one format with the editor; returns the file or a skip reason | Probe |
+| 3 | `Convert\Guard` | Decides before decoding: animated? too large for memory? supported? | Probe |
+| 4 | `Convert\SizeCheck` | Keeps a copy only if smaller than its source; deletes it otherwise | Converter |
+| 5 | `Convert\AttachmentConverter` | Converts one attachment: the original and every size, all formats; writes the record | 2, 3, 4 |
+| 6 | `Convert\UploadHook` | On `wp_generate_attachment_metadata`, converts the new attachment | 5 |
+| 7 | `Batch\BulkRun` | The bulk job on the job runner (C5): one attachment per step, progress, resume, cancel | 5, C5 |
+| 8 | `Batch\SkipLog` | Records each skip and failure with a reason code (C6) | C6 |
+| 9 | `Store\Record` | Reads and writes the per-attachment record in attachment meta | |
+| 10 | `Serve\Rewriter` | Wraps `<img>` in `<picture>` on the front end | 9 |
+| 11 | `Serve\Scope` | Decides whether this request is a public front-end render | |
+| 12 | `Files\Remover` | Removes copies for one attachment or all; used by delete and uninstall | 9 |
+| 13 | `Files\Checker` | Resumable check that recorded copies exist on disk | 9, C5 |
+| 14 | `Admin\Screen` | The single screen: server support, convert all, skipped, remove, settings, "Not covered" | C3, 1, 7, 8 |
+| 15 | `Rest\Routes` | REST routes for the screen | C4 |
+| 16 | `Cli\Command` | `wp webp-avif` | 5, 7, 12 |
+
+**Data.**
+
+| Setting / stored data | Where stored | Default | Removed on uninstall? |
+| --- | --- | --- | --- |
+| Converted files `*.webp`, `*.avif` | uploads folder, next to each source (`photo.jpg.webp`) | none | yes, every one recorded; then a scan for strays with our suffix pattern whose source exists |
+| Per-attachment record (formats and sizes made, bytes before and after, quality used, time) | post meta `_perfconv_record` | none | yes |
+| Per-attachment skip reason | post meta `_perfconv_skip` | none | yes |
+| Settings (on upload, WebP quality, AVIF quality, formats on or off) | one option `perfconv_settings`, autoload off | on upload on; WebP 80; AVIF 60 (defaults to be confirmed by test, §15.2) | yes |
+| Server support result | transient `perfconv_probe`, 24 hours | none | yes |
+| Bulk run state (cursor, counts, cancel flag) | one option `perfconv_run`, autoload off, via the job runner (C5) | none | yes |
+| Log of failures | the event log (C6) with retention and row cap | 30 days, 1,000 rows | yes |
+
+Converted files live next to the original with `.webp` and `.avif` appended to the full file name, so the name never collides with a user's own `photo.webp`.
+
+**Memory guard.** Before decoding, read the dimensions from the file header (`wp_getimagesize` or `getimagesize`, no decode). Estimate decoded bytes as width × height × 4 (RGBA), times a factor the developer measures (§15.3). Skip when the estimate exceeds half of the free memory (`memory_limit` minus `memory_get_usage()`, with `wp_raise_memory_limit( 'image' )` called first). The numbers are set by the developer's test on a 128 MB limit (§15.3); the rule is fixed here: the guard runs before any decode.
+
+**Serving.** `Serve\Rewriter` hooks `wp_content_img_tag` (since 6.0) for content images and the filter on `wp_get_attachment_image` output for the rest. It reads the record by attachment id (no disk access), builds `<source>` elements from the recorded files and the image's own `srcset`, and keeps the `<img>` as it is. It runs only when `Serve\Scope` says "public front end". The plugin writes no server rules and does not read `Accept` headers, so a page cache or CDN that keys on URL serves the same markup to everyone and the browser chooses.
+
+**Known risk of `<picture>`:** a theme's CSS or JavaScript that targets `img` as a direct child of its parent can stop matching. The plugin adds no wrapper styling. The test in F5 (Given the `<img>` has class and `data-` attributes) and the page-builder matrix in §11 check this; where it fails, the screen's "Not covered" list says so. A filter `perfconv_skip_rewrite` lets a developer exclude an image or a template.
+
+**Hooks and REST.** Routes under `performant-image-conversion/v1`, all `manage_options` plus a REST nonce: `GET /status` (probe result, counts), `POST /probe`, `POST /run` (start), `POST /run/cancel`, `GET /run` (progress), `GET /skipped`, `POST /remove` (`{id}` or `{all:true}`), `POST /check`, `POST /settings`. Filters for developers: `perfconv_formats`, `perfconv_quality`, `perfconv_skip_rewrite`, `perfconv_should_convert`. No action or filter takes a path from the request.
+
+**Admin UI.** One submenu under Media ("WebP and AVIF"). One screen with: status header (CORE C3: green/amber/red with cause and fix), "This server can make…", "Convert all" with progress, "Skipped", "Remove converted files", settings, "Not covered", copy diagnostics. Empty state: "Nothing converted yet." Loading state: progress with the image being handled. Error state: cause, fix, and "Learn more".
+
+**Component → flows map.**
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/Capability/Probe` | F1 | administrator |
+| `src/Convert/*` (2, 3, 4, 5) | F2, F3, F4 | administrator, author (upload) |
+| `src/Convert/UploadHook` | F2 | author, editor, administrator |
+| `src/Batch/*` | F3, F4, F9 | administrator |
+| `src/Store/Record` | F2, F5, F6, F8 | administrator |
+| `src/Serve/*` | F5 | visitor (logged out), administrator |
+| `src/Files/*` | F6, F8, uninstall (§14) | administrator |
+| `src/Admin/Screen`, `src/Rest/*` | F1, F3, F4, F6, F7, F8 | administrator; editor and subscriber must be refused |
+| `src/Cli/Command` | F9 | administrator (CLI) |
+
+## 10. Performance budget
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| Front-end page with no images | +0 queries, 0 bytes of our code (PR gate); time recorded, judged nightly | QUALITY.md §5 |
+| Front-end page with images: rewrite | +0 extra queries over the same page with the plugin inactive (the record is read from the attachment meta that core already loads per image); 0 disk reads; 0 scripts or styles; added HTML only the `<picture>` and `<source>` elements. Time recorded nightly on the large fixture | PR gate: query count and bytes; nightly: time on 50 images |
+| Upload | one conversion pass added to the upload request; the pass is skipped, with a skip reason, when the memory guard fails. Added time is recorded per megapixel and judged at release, not a PR gate | a test on a 12 MP fixture; release measure |
+| Our admin screen | ≤ 15 queries and ≤ 300 ms on the large fixture (10,000 attachments); counts come from one aggregate query, not a loop | QUALITY.md §5 |
+| Background work (bulk, check) | one attachment per step; each step stops by 20 s; at most 50 attachments per request even if time remains | job runner; large fixture nightly |
+| Autoload added | < 2 KB (STANDARDS §4.3); both options have autoload off | a test |
+
+## 11. Compatibility
+
+- Versions: WordPress 6.8, PHP 8.0 (production profile floors). Needs Imagick or GD with the format; without it the plugin runs but converts nothing and says why (F1).
+- Server support by host: to be filled from a test matrix (PHP version × GD or Imagick × AVIF) the developer makes in the ci repo (§15.1). The plugin does not rely on version numbers; it relies on the probe.
+- Runs alongside: WP Rocket and other page caches and CDNs (markup differs, not the response); lazy-load plugins and core lazy-loading (`loading` attribute kept on the `<img>`); Elementor and Gutenberg image blocks (images through WordPress's image functions); WooCommerce galleries (zoom, lightbox); other converters and optimisers (see below); Imagify, ShortPixel, EWWW and Converter for Media if still installed (the plugin detects a `<picture>` already present and does not wrap it again; two converters on a site is the owner's choice).
+- Page builders that print their own `<img>`: not covered unless they use `wp_get_attachment_image`; the screen says so.
+- Multisite: supported per site. Network-activation creates no network tables; each site converts its own uploads. Network-wide bulk is not in v0.1.
+- Block editor, classic editor: front-end output only; the editor is never changed (§6.8). Shortcodes and widgets: images they print through WordPress's functions are covered.
+- WooCommerce products: HPOS is not touched (no orders). Block checkout is not touched. Product images, galleries and variation images: covered (F5).
+
+## 12. Tests that prove it
+
+| Pain # / flow # | Test (type, file) | Passes when |
+| --- | --- | --- |
+| P1, F1, F2 | PHPUnit `ProbeTest`, `ConverterTest` (real encode, skipped with a named reason where the host lacks the format; each skip reported in the PR) | WebP and AVIF copies are made where possible |
+| P2, F3, F4 | PHPUnit `BulkRunTest`, `SkipLogTest` | counts add up: done + skipped = total; each skip has a reason |
+| P3, §6.1 | PHPUnit `OriginalsUntouchedTest` (hash every original before and after convert, remove and uninstall) | hashes identical |
+| P3, F6 | PHPUnit `RemoverTest`, uninstall leftover scan | no `.webp` or `.avif` we made remains; stray files with those names that we did not make remain |
+| P4, F3 | PHPUnit `GuardTest`; large-fixture nightly job on a 128 MB memory limit with a 40 MP image | the 40 MP image is skipped with the reason; no fatal; the run finishes |
+| P4, F3 | PHPUnit `ResumeTest` (kill the run after item 3) | resumes at item 4, no repeat |
+| P5, §6.8 | e2e: no notices outside our screen; asset-load test | no admin notice off our screen; no assets off our screen |
+| P6, §6.2 | PHPUnit `SizeCheckTest` (a tiny PNG that gets bigger as WebP) | the copy is deleted; skip reason "not smaller" |
+| §6.3 | PHPUnit `AnimatedTest` (animated GIF, APNG, animated WebP) | skipped with "animated" |
+| F2 | PHPUnit `FixtureImagesTest`: PNG with alpha, CMYK JPEG, EXIF-rotated JPEG, a 1×1 image, a very wide panorama | alpha kept; colour right; orientation right; the odd shapes do not fatal |
+| F5 | PHPUnit `RewriterTest` (markup in, markup out) | exact `<picture>` structure; `srcset` widths match; attributes kept |
+| F5, §6.5, §6.8 | PHPUnit `ScopeTest` | no rewriting in admin, feed, REST, `is_admin()` AJAX |
+| F5 | Playwright: a block theme page, a WooCommerce product page with zoom and lightbox, a lazy-load plugin on | images show; zoom works; lightbox works; the browser fetches the AVIF (Chromium) or the original (a browser profile with formats off) |
+| F5 | Perf test: page with 20 images, plugin active vs inactive | query count equal; no disk reads |
+| F6 | PHPUnit `DeleteAttachmentTest` | copies removed with the attachment |
+| F8 | PHPUnit `CheckerTest` | a deleted copy is dropped from the record; the page serves the original |
+| F7 | PHPUnit `PermissionsTest` (every route: logged out, subscriber, editor) | refused; no write |
+| F9 | WP-CLI test | `--dry-run` writes nothing; resume works |
+| STANDARDS N4 | outbound-request logger (QUALITY.md) | zero requests made by the plugin in every flow |
+
+Edge cases to test: empty library; a library with 1 image; an attachment whose file is missing; a read-only uploads folder (error with cause, no fatal); disk full (the copy is removed, a failure recorded); a file name with spaces, Unicode, and `+`; a `.JPG` upper-case extension; an image with an `-scaled` original; a very large `srcset`; an attachment replaced by a "regenerate thumbnails" run (copies are rebuilt or dropped, never stale); a plugin that changes the upload folder; a multisite sub-site; a site on `WP_CONTENT_DIR` outside the web root; two simultaneous runs (a per-job lock).
+
+## 13. Privacy, security and outside connections
+
+- **External requests:** none, of any kind. No telemetry. The readme's "External services" section says "This plugin makes no outside requests."
+- **Personal data:** none stored. Image EXIF in the originals is not read, copied or logged beyond what the image library does when it writes a copy. By default the plugin asks the image library to strip nothing and add nothing; whether copies keep the original's EXIF is a developer question (§15.4). No privacy exporter or eraser is needed.
+- **Capability:** `manage_options` plus a nonce on every route and form (STANDARDS §3.1). Uploading by an author triggers conversion on the upload request through core's own hook; no extra capability is granted.
+- **Files:** converted files are written only into the uploads folder, next to the source it came from, and only to a path built from the attachment's own recorded file (never from request input; STANDARDS §3.7). The remover deletes only paths it recorded, and checks that each path is inside the uploads base directory after `realpath`.
+- **Escaping:** `<source>` `srcset` and `type` values are built from recorded data and passed through `esc_url` and `esc_attr`.
+
+## 14. Install, upgrade, deactivate, uninstall
+
+- **Install:** creates no table, no folder. Activation checks the PHP and WordPress floors (C1) and runs nothing else. It adds no notice (design-guidance 6).
+- **First run:** nothing is converted until the owner presses "Convert all"; upload conversion is on from install. This is the owner's choice: the screen says it.
+- **Upgrade:** versioned, idempotent migrations (C12). v0.1 has none. A later version that changes the record shape migrates it in resumable steps.
+- **Deactivate:** removes the rewriting (the page returns the original markup). Keeps converted files and records. A run in progress is paused and resumes when the plugin is active again. Nothing is lost.
+- **Uninstall:** removes every converted file we recorded, all `_perfconv_*` meta, both options, the transient and the log, unless "keep data" is ticked. With "keep data", the files stay on disk but with no plugin they are not served. A scan for leftovers (STANDARDS §5.3) is a test. Originals are never touched.
+
+## 15. Open questions
+
+1. **Which server setups can make WebP and AVIF?** The research states GD and Imagick version needs "from memory". The developer builds a test matrix (PHP × GD or Imagick × AVIF) in the ci repo and records the result in this section. Resolver: the developer, first issue.
+2. **Default qualities (WebP 80, AVIF 60).** Guesses. The developer tests a fixed set of photos and a screenshot, compares size and visual difference, and sets defaults with the numbers written down. Resolver: the developer.
+3. **Memory guard factor and floor.** The developer measures the memory used by decoding a 12 MP and a 40 MP image in GD and in Imagick on a 128 MB limit and sets the factor. Resolver: the developer.
+4. **EXIF and colour profile in copies.** Does the editor copy or strip them for each format, and which is better for the owner? Resolver: the developer, with a test, then the choice goes in the readme.
+5. **How often does the `<picture>` wrap break a builder, lazy-load plugin or lightbox?** A test against the top builders and lightboxes decides the "Not covered" list. Resolver: the developer, who writes the text.
+6. **Does `wp_content_img_tag` see the images in classic-editor content and widgets?** To verify against the developer docs and a test. Resolver: the developer.
+7. **Does core already output WebP sub-sizes or AVIF in a way that overlaps?** Core's `image_editor_output_format` filter exists; whether to use it for sizes is left out of v0.1. Resolver: the developer reads the code and the developer docs and writes what is found.
+
+## 16. Sources
+
+- WordPress.org plugin API `plugin_information` and `query_plugins`, 2026-12-25: the slug and the competitor figures in §4.
+- Converter for Media's WordPress.org page (description read through the plugin API), 2026-12-25: the parity table.
+- `https://wordpress.org/support/plugin/<slug>/reviews/?filter=1` and `filter=2`, for imagify, shortpixel-image-optimiser and webp-converter-for-media, 2026-12-25: §3.
+- WordPress developer reference, 2026-12-25: [`image_editor_output_format`](https://developer.wordpress.org/reference/hooks/image_editor_output_format/) (since 5.8.0), [`wp_content_img_tag`](https://developer.wordpress.org/reference/hooks/wp_content_img_tag/) (since 6.0.0), [`wp_calculate_image_srcset`](https://developer.wordpress.org/reference/hooks/wp_calculate_image_srcset/) (since 4.4.0), [`WP_Image_Editor::supports_mime_type`](https://developer.wordpress.org/reference/classes/wp_image_editor/supports_mime_type/) (since 3.5.0).
+- Factory: `research/performant-image-conversion.md`, `research/PRODUCTION_PROFILE.md`, `STANDARDS.md` §3 to §5, `CORE.md`.
