@@ -195,7 +195,8 @@ final class Jobs {
 
 	/**
 	 * A callback threw. The cursor was saved after the last good call, so a retry resumes there. After three
-	 * failures in a row the job stops and the owner can see why.
+	 * failures in a row the job stops, so it cannot loop forever on one bad item, and the event log says
+	 * which job stopped, where and why (SPEC §6, no silent failure). A retry that then succeeds logs nothing.
 	 *
 	 * @param string               $name Job name.
 	 * @param array<string, mixed> $s    State.
@@ -203,8 +204,12 @@ final class Jobs {
 	 */
 	private static function failed( string $name, array $s, Throwable $e ): bool {
 		++$s['failures'];
-		Events::failure( 'job', sprintf( 'Job %s: %s', $name, $e->getMessage() ), array( 'code' => 'job_exception' ) );
 		if ( $s['failures'] >= self::MAX_FAILURES ) {
+			Events::failure(
+				'job',
+				sprintf( 'Job %1$s stopped after %2$d failures in a row at cursor %3$s: %4$s', $name, $s['failures'], (string) wp_json_encode( $s['cursor'] ), $e->getMessage() ),
+				array( 'code' => 'job_exception' )
+			);
 			return self::finish( $name, $s, 'cancelled' );
 		}
 		$s['updated'] = time();

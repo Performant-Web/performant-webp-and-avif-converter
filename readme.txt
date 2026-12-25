@@ -32,3 +32,4 @@ Each skipped image is listed with its reason and, where there is one, a fix:
 
 = 0.1.0 =
 * In development.
+* A background job that fails 3 times in a row stops and says why in the event log; uninstall also removes the job locks.

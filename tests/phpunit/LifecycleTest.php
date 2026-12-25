@@ -18,9 +18,10 @@ class LifecycleTest extends WP_UnitTestCase {
 	public function test_stored_lists_every_item_section_9_stores() {
 		$this->assertSame(
 			array(
-				'options'    => array( 'perfconv_settings', 'perfconv_run', 'perfconv_log' ),
-				'transients' => array( 'perfconv_probe' ),
-				'meta'       => array( '_perfconv_record', '_perfconv_skip' ),
+				'options'         => array( 'perfconv_settings', 'perfconv_run', 'perfconv_log' ),
+				'option_prefixes' => array( 'perfconv_lock_' ),
+				'transients'      => array( 'perfconv_probe' ),
+				'meta'            => array( '_perfconv_record', '_perfconv_skip' ),
 			),
 			Lifecycle::stored()
 		);
@@ -67,6 +68,29 @@ class LifecycleTest extends WP_UnitTestCase {
 		Lifecycle::uninstall();
 
 		$this->assert_everything_gone();
+	}
+
+	public function test_uninstall_removes_job_locks_by_prefix_and_nothing_else() {
+		$this->seed_everything( false );
+		add_option( 'perfconv_lock_convert', time() + 30, '', false );
+		add_option( 'perfconv_lockout', 'not ours', '', false );
+		add_option( 'someone_elses_option', 'theirs', '', false );
+		$others = $this->options_not_ours();
+
+		Lifecycle::uninstall();
+
+		$this->assertFalse( get_option( 'perfconv_lock_convert', false ) );
+		$this->assertSame( 'not ours', get_option( 'perfconv_lockout' ) );
+		$this->assertSame( $others, $this->options_not_ours() );
+	}
+
+	public function test_uninstall_with_keep_data_on_leaves_the_job_locks() {
+		$this->seed_everything( true );
+		add_option( 'perfconv_lock_convert', 123, '', false );
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( '123', (string) get_option( 'perfconv_lock_convert' ) );
 	}
 
 	public function test_uninstall_with_keep_data_on_leaves_everything() {
@@ -116,6 +140,18 @@ class LifecycleTest extends WP_UnitTestCase {
 		}
 
 		return $post_id;
+	}
+
+	/**
+	 * Every option whose name does not hold perfconv_ (ours, or our transients), with its value.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function options_not_ours(): array {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the test compares the whole table, uncached.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name NOT LIKE %s ORDER BY option_name", '%' . $wpdb->esc_like( 'perfconv_' ) . '%' ), ARRAY_A );
+		return array_column( $rows, 'option_value', 'option_name' );
 	}
 
 	private function assert_everything_gone(): void {

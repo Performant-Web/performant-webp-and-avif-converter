@@ -54,12 +54,10 @@ final class Lifecycle {
 		foreach ( $stored['options'] as $option ) {
 			delete_option( $option );
 		}
-		// One lock option per job name, so they are found by prefix.
-		global $wpdb;
-		// Direct query: no API lists options by prefix; this runs once, at uninstall, and a cache would be stale.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'perfconv_lock_' ) . '%' ) ) as $lock ) {
-			delete_option( $lock );
+		foreach ( $stored['option_prefixes'] as $prefix ) {
+			foreach ( self::options_named( $prefix ) as $option ) {
+				delete_option( $option );
+			}
 		}
 		foreach ( $stored['transients'] as $transient ) {
 			delete_transient( $transient );
@@ -67,6 +65,19 @@ final class Lifecycle {
 		foreach ( $stored['meta'] as $key ) {
 			delete_post_meta_by_key( $key );
 		}
+	}
+
+	/**
+	 * Option names that start with a prefix of ours, such as one job lock per job name.
+	 *
+	 * @param string $prefix Our option prefix.
+	 * @return string[]
+	 */
+	private static function options_named( string $prefix ): array {
+		global $wpdb;
+		// Direct query: no API lists options by prefix; this runs once, at uninstall, and a cache would be stale.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $prefix ) . '%' ) );
 	}
 
 	/**
@@ -78,15 +89,17 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Every key the plugin stores (SPEC §9). A component that stores something new adds it here.
+	 * Every key the plugin stores (SPEC §9). A component that stores something new adds it here. Options
+	 * named per item, like the job locks `perfconv_lock_<job>`, are listed by prefix.
 	 *
-	 * @return array{options: string[], transients: string[], meta: string[]}
+	 * @return array{options: string[], option_prefixes: string[], transients: string[], meta: string[]}
 	 */
 	public static function stored(): array {
 		return array(
-			'options'    => array( 'perfconv_settings', 'perfconv_run', 'perfconv_log' ),
-			'transients' => array( 'perfconv_probe' ),
-			'meta'       => array( '_perfconv_record', '_perfconv_skip' ),
+			'options'         => array( 'perfconv_settings', 'perfconv_run', 'perfconv_log' ),
+			'option_prefixes' => array( 'perfconv_lock_' ),
+			'transients'      => array( 'perfconv_probe' ),
+			'meta'            => array( '_perfconv_record', '_perfconv_skip' ),
 		);
 	}
 }
