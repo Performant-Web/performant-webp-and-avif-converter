@@ -7,15 +7,16 @@
 
 namespace Performant\ImageConversion\Tests;
 
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Convert\Converter;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Covers Convert\Converter.
  */
 class ConverterTest extends WP_UnitTestCase {
+	use Formats;
 
 	/**
 	 * Folder holding this test's copies.
@@ -54,17 +55,6 @@ class ConverterTest extends WP_UnitTestCase {
 		$path = $this->dir . '/' . $fixture;
 		copy( Attachments::fixture_path( $fixture ), $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy
 		return $path;
-	}
-
-	/**
-	 * Skips when the server cannot encode the format.
-	 *
-	 * @param string $format Format.
-	 */
-	private function require_format( string $format ): void {
-		if ( ! Probe::can( $format ) ) {
-			$this->markTestSkipped( 'This server cannot encode ' . $format . '.' );
-		}
 	}
 
 	/**

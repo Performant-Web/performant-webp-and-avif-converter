@@ -11,4 +11,8 @@
 			<directory suffix="Test.php">tests/phpunit</directory>
 		</testsuite>
 	</testsuites>
+	<php>
+		<!-- Formats this environment must encode (tests/phpunit/Lab/Formats.php). Set in the shell to override, e.g. empty. -->
+		<env name="PERFCONV_REQUIRE_FORMATS" value="webp,avif"/>
+	</php>
 </phpunit>

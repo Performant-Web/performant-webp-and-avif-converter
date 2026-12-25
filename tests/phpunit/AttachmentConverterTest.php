@@ -7,28 +7,18 @@
 
 namespace Performant\ImageConversion\Tests;
 
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Settings;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Covers Convert\AttachmentConverter.
  */
 class AttachmentConverterTest extends WP_UnitTestCase {
-
-	/**
-	 * Skips when the server cannot encode the format.
-	 *
-	 * @param string $format Format.
-	 */
-	private function require_format( string $format ): void {
-		if ( ! Probe::can( $format ) ) {
-			$this->markTestSkipped( 'This server cannot encode ' . $format . '.' );
-		}
-	}
+	use Formats;
 
 	public function test_photo_gets_every_copy_and_a_record() {
 		$this->require_format( 'webp' );

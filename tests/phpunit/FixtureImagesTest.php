@@ -10,12 +10,14 @@ namespace Performant\ImageConversion\Tests;
 use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Covers AttachmentConverter on the fixtures.
  */
 class FixtureImagesTest extends WP_UnitTestCase {
+	use Formats;
 
 	/**
 	 * Fixtures that convert.
@@ -55,7 +57,9 @@ class FixtureImagesTest extends WP_UnitTestCase {
 		$result = AttachmentConverter::convert( $id );
 
 		if ( 'not_candidate' === $result['status'] ) {
-			$this->markTestSkipped( 'This server can encode neither WebP nor AVIF.' );
+			// Nothing was converted, so the server must lack both formats: skip or fail through the shared gate.
+			$this->require_format( 'webp' );
+			$this->require_format( 'avif' );
 		}
 		$this->assertSame( 'skipped', $result['status'] );
 		$this->assertSame( 'colour_profile', Record::skipped( $id )['reason'] );

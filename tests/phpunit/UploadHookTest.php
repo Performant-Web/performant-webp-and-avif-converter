@@ -7,27 +7,17 @@
 
 namespace Performant\ImageConversion\Tests;
 
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Settings;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Upload hook tests.
  */
 class UploadHookTest extends WP_UnitTestCase {
-
-	/**
-	 * Skips when the server cannot encode the format.
-	 *
-	 * @param string $format Format.
-	 */
-	private function require_format( string $format ): void {
-		if ( ! Probe::can( $format ) ) {
-			$this->markTestSkipped( 'This server cannot encode ' . $format . '.' );
-		}
-	}
+	use Formats;
 
 	/**
 	 * Turns the automatic conversion on or off for this test.
