@@ -1,0 +1,13 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Makes WebP and AVIF copies of your images on your own server. No account, no credits. Your originals are never changed or deleted.",
+	"homepage": "https://performantweb.com/plugins/webp-and-avif-converter",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"webp",
+		"avif",
+		"image-optimization",
+		"performance"
+	]
+}
