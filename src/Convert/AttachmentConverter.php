@@ -7,6 +7,7 @@
 
 namespace Performant\ImageConversion\Convert;
 
+use Performant\ImageConversion\Batch\SkipLog;
 use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Settings;
 use Performant\ImageConversion\Store\Record;
@@ -29,7 +30,7 @@ class AttachmentConverter {
 		} catch ( \Throwable $e ) {
 			// A half-finished rebuild must not leave a record that no longer matches the files.
 			Record::delete( $id );
-			Record::skip( $id, 'error', $e->getMessage() );
+			SkipLog::record( $id, 'error', $e->getMessage() );
 			return self::result( 'skipped', 0, 0 );
 		}
 	}
@@ -59,7 +60,7 @@ class AttachmentConverter {
 		$full = $sources['full']['path'] ?? '';
 		if ( '' !== $full && Guard::is_animated( $full, $mime ) ) {
 			Record::delete( $id );
-			Record::skip( $id, 'animated' );
+			SkipLog::record( $id, 'animated' );
 			return self::result( 'skipped', 0, 0 );
 		}
 
@@ -87,7 +88,7 @@ class AttachmentConverter {
 
 		if ( 0 === $made ) {
 			Record::delete( $id );
-			Record::skip( $id, $first ?? 'unsupported' );
+			SkipLog::record( $id, $first ?? 'unsupported' );
 			return self::result( 'skipped', 0, $skipped );
 		}
 

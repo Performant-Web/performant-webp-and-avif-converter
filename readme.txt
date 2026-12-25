@@ -13,6 +13,21 @@ Makes WebP and AVIF copies of your images on your own server. No account, no cre
 
 Performant WebP and AVIF Converter is in development and not yet released.
 
+== Frequently Asked Questions ==
+
+= Why was an image skipped? =
+
+Each skipped image is listed with its reason and, where there is one, a fix:
+
+* Animated image. A copy would keep only the first frame. None needed. The original is served.
+* The copy was not smaller than the original, so it was not kept. None needed. The original is already small.
+* Too large for this server's memory. Ask your host to raise PHP's memory_limit, or upload a smaller image.
+* CMYK colour profile. A copy could show the wrong colours. Save the image as RGB and replace it.
+* This image can't be converted on this server.
+* The image file is missing from the uploads folder. Upload the image again.
+* The copy could not be saved in the uploads folder. Check that the uploads folder is writable and the disk has space.
+* Conversion failed. Copy the diagnostics from this screen and paste them in the support forum.
+
 == Changelog ==
 
 = 0.1.0 =
