@@ -33,6 +33,7 @@ final class Plugin {
 		Convert\UploadHook::register();
 		Core\Jobs::init();
 		Batch\BulkRun::register();
+		Serve\Rewriter::register();
 
 		/**
 		 * Fires once the plugin has booted.
