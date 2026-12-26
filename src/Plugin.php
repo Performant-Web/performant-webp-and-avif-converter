@@ -37,6 +37,7 @@ final class Plugin {
 		Files\Checker::register();
 		Serve\Rewriter::register();
 		Rest\Routes::register();
+		Admin\Screen::register();
 
 		/**
 		 * Fires once the plugin has booted.

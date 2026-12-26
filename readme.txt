@@ -28,9 +28,14 @@ Each skipped image is listed with its reason and, where there is one, a fix:
 * The copy could not be saved in the uploads folder. Check that the uploads folder is writable and the disk has space.
 * Conversion failed. Copy the diagnostics from this screen and paste them in the support forum.
 
+= Which images does it not cover? =
+
+These images stay as the originals: CSS background images; `<img>` tags that a theme or page builder prints without WordPress's image functions; images hotlinked from other sites; images in custom fields.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* One screen under Media, "WebP and AVIF": status, what this server can make, Convert all with progress, Skipped, Remove converted files, settings and what is not covered.
 * A background job that fails 3 times in a row stops and says why in the event log; uninstall also removes the job locks.
 * Uninstall removes the WebP and AVIF copies it made, then its data, unless "keep data" is ticked. Originals are never touched, and `.webp` or `.avif` files next to images it never handled stay.
