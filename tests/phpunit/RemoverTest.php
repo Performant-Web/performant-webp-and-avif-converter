@@ -66,12 +66,16 @@ class RemoverTest extends WP_UnitTestCase {
 		$record['sizes']['full']['copies']['avif']['file'] = basename( (string) get_attached_file( $id ) );
 		Record::save( $id, $record );
 
-		Remover::remove( $id );
+		// Clean up in finally: a failing assertion must not leave the file outside uploads behind.
+		try {
+			Remover::remove( $id );
 
-		$this->assertFileExists( (string) get_attached_file( $id ) );
-		$this->assertFileExists( dirname( $dir, 3 ) . '/wp-config.php.webp' );
-		$this->assertNotEmpty( array_filter( Events::recent(), static fn( $e ) => 'remove' === $e['type'] ) );
-		wp_delete_file( dirname( $dir, 3 ) . '/wp-config.php.webp' );
+			$this->assertFileExists( (string) get_attached_file( $id ) );
+			$this->assertFileExists( dirname( $dir, 3 ) . '/wp-config.php.webp' );
+			$this->assertNotEmpty( array_filter( Events::recent(), static fn( $e ) => 'remove' === $e['type'] ) );
+		} finally {
+			wp_delete_file( dirname( $dir, 3 ) . '/wp-config.php.webp' );
+		}
 	}
 
 	public function test_a_file_of_an_attachment_without_a_record_stays() {
