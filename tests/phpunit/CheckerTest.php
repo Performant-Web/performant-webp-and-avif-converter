@@ -118,6 +118,28 @@ class CheckerTest extends WP_UnitTestCase {
 		$this->assertSame( $before, $this->hash_uploads(), 'The checker must not change any file.' );
 	}
 
+	public function test_an_attachment_with_no_file_path_keeps_its_record_and_is_skipped() {
+		$id     = $this->converted();
+		$record = Record::get( $id );
+		$paths  = Record::copies( $id );
+		delete_post_meta( $id, '_wp_attached_file' );
+
+		Checker::start();
+		$this->run_job_to_end();
+
+		$this->assertSame( $record, Record::get( $id ), 'A record is never trimmed when the copies cannot be located.' );
+		foreach ( $paths as $formats ) {
+			foreach ( $formats as $path ) {
+				$this->assertFileExists( $path );
+			}
+		}
+		$status = Jobs::status( Checker::JOB );
+		$this->assertSame( 1, $status['skipped'] );
+		$events = array_values( array_filter( Events::recent( 100 ), static fn( $e ) => 'check' === $e['type'] && (int) ( $e['object_id'] ?? 0 ) === $id ) );
+		$this->assertCount( 1, $events );
+		$this->assertSame( 'no_source', $events[0]['code'] );
+	}
+
 	/**
 	 * A hash of every file under uploads, so a change to any file shows.
 	 *

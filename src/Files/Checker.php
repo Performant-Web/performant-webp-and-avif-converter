@@ -61,6 +61,14 @@ final class Checker {
 				'finished' => true,
 			);
 		}
+		if ( self::lacks_source( $id ) ) {
+			return array(
+				'cursor'   => $id,
+				'done'     => 0,
+				'skipped'  => 1,
+				'finished' => false,
+			);
+		}
 		$missing = self::drop_missing( $id );
 		return array(
 			'cursor'   => $id,
@@ -68,6 +76,27 @@ final class Checker {
 			'skipped'  => $missing > 0 ? 1 : 0,
 			'finished' => false,
 		);
+	}
+
+	/**
+	 * Whether the attachment has no original path. Copies live beside the original, so without it nothing can be judged
+	 * missing; the record is left alone and the failure is logged (SPEC §6.9).
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	private static function lacks_source( int $id ): bool {
+		if ( '' !== (string) get_attached_file( $id ) ) {
+			return false;
+		}
+		Events::failure(
+			'check',
+			'No file path for this attachment, so its copies could not be checked.',
+			array(
+				'code'      => 'no_source',
+				'object_id' => $id,
+			)
+		);
+		return true;
 	}
 
 	/**
