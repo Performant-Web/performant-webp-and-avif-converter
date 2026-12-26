@@ -7,16 +7,17 @@
 
 namespace Performant\ImageConversion\Tests;
 
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Convert\Converter;
 use Performant\ImageConversion\Convert\SizeCheck;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Covers Convert\SizeCheck.
  */
 class SizeCheckTest extends WP_UnitTestCase {
+	use Formats;
 
 	/**
 	 * Copies a fixture into a temp folder.
@@ -33,9 +34,7 @@ class SizeCheckTest extends WP_UnitTestCase {
 	 * A copy larger than the source is deleted.
 	 */
 	public function test_bigger_copy_is_deleted() {
-		if ( ! Probe::can( 'webp' ) ) {
-			$this->markTestSkipped( 'This server cannot encode WebP.' );
-		}
+		$this->require_format( 'webp' );
 		$source = $this->temp_copy( 'grows.png' );
 		$result = Converter::convert( $source, 'webp', 82 );
 		$this->assertArrayHasKey( 'file', $result );

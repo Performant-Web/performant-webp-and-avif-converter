@@ -7,14 +7,18 @@
 
 namespace Performant\ImageConversion\Tests;
 
+use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use Performant\ImageConversion\Settings;
+use PHPUnit\Framework\AssertionFailedError;
 use WP_UnitTestCase;
 
 /**
  * Covers the fixtures and Attachments (SPEC §12).
  */
 class LabTest extends WP_UnitTestCase {
+	use Formats;
 
 	/**
 	 * Uploads here are plain attachments: the upload hook is off so each test converts on purpose.
@@ -106,5 +110,80 @@ class LabTest extends WP_UnitTestCase {
 		$expected = array( $a, $b );
 		sort( $expected );
 		$this->assertSame( $expected, Attachments::copies( $id ) );
+	}
+
+	/**
+	 * Stores a probe result that says this server cannot make AVIF.
+	 */
+	private function probe_without_avif(): void {
+		set_transient(
+			Probe::TRANSIENT,
+			array(
+				'webp'      => true,
+				'avif'      => false,
+				'editor'    => 'GD',
+				'library'   => 'test',
+				'causes'    => array( 'avif' => 'no AVIF encoder' ),
+				'tested_at' => time(),
+			),
+			DAY_IN_SECONDS
+		);
+	}
+
+	/**
+	 * Runs require_format() with PERFCONV_REQUIRE_FORMATS set to $required, then restores the variable.
+	 *
+	 * @param string $required Value for the variable; '' means unset for this test.
+	 * @return \Throwable|null What require_format() threw, or null when it returned.
+	 */
+	private function run_require_format( string $required ): ?\Throwable {
+		$previous = getenv( 'PERFCONV_REQUIRE_FORMATS' );
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- The test sets the variable the gate reads, then restores it.
+		putenv( 'PERFCONV_REQUIRE_FORMATS=' . $required );
+		try {
+			$this->require_format( 'avif' );
+			return null;
+		} catch ( \Throwable $thrown ) {
+			return $thrown;
+		} finally {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Restores the value read above.
+			putenv( false === $previous ? 'PERFCONV_REQUIRE_FORMATS' : 'PERFCONV_REQUIRE_FORMATS=' . $previous );
+		}
+	}
+
+	public function test_a_missing_format_fails_when_the_environment_requires_it() {
+		$this->probe_without_avif();
+
+		$thrown = $this->run_require_format( 'webp,avif' );
+
+		$this->assertInstanceOf( AssertionFailedError::class, $thrown );
+		$this->assertStringContainsString( 'must encode avif', $thrown->getMessage() );
+	}
+
+	public function test_a_missing_format_skips_with_a_named_reason_when_not_required() {
+		$this->probe_without_avif();
+
+		$thrown = $this->run_require_format( '' );
+
+		// A skip is also an AssertionFailedError in this PHPUnit, so the message tells the two apart.
+		$this->assertNotNull( $thrown );
+		$this->assertStringStartsWith( 'Format not available on this host: avif', $thrown->getMessage() );
+	}
+
+	public function test_a_format_the_server_can_make_is_not_checked() {
+		set_transient(
+			Probe::TRANSIENT,
+			array(
+				'webp'      => true,
+				'avif'      => true,
+				'editor'    => 'GD',
+				'library'   => 'test',
+				'causes'    => array(),
+				'tested_at' => time(),
+			),
+			DAY_IN_SECONDS
+		);
+
+		$this->assertNull( $this->run_require_format( 'webp,avif' ) );
 	}
 }
