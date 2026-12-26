@@ -7,7 +7,6 @@
 
 namespace Performant\ImageConversion\Tests;
 
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Core\Events;
 use Performant\ImageConversion\Core\Jobs;
@@ -15,18 +14,18 @@ use Performant\ImageConversion\Files\Remover;
 use Performant\ImageConversion\Lifecycle;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Covers Files\Remover.
  */
 class RemoverTest extends WP_UnitTestCase {
+	use Formats;
 
 	public function set_up() {
 		parent::set_up();
-		if ( ! Probe::can( 'webp' ) ) {
-			$this->markTestSkipped( 'This server cannot encode webp.' );
-		}
+		$this->require_format( 'webp' );
 		delete_option( Jobs::OPTION );
 		delete_option( Events::OPTION );
 		wp_clear_scheduled_hook( Jobs::HOOK, array( Remover::JOB ) );

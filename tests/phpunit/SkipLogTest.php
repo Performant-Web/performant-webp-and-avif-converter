@@ -8,17 +8,18 @@
 namespace Performant\ImageConversion\Tests;
 
 use Performant\ImageConversion\Batch\SkipLog;
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Core\Events;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Covers Batch\SkipLog.
  */
 class SkipLogTest extends WP_UnitTestCase {
+	use Formats;
 
 	/**
 	 * Makes attachments with a skip reason.
@@ -82,9 +83,7 @@ class SkipLogTest extends WP_UnitTestCase {
 	}
 
 	public function test_animated_conversion_writes_the_event() {
-		if ( ! Probe::can( 'webp' ) ) {
-			$this->markTestSkipped( 'This server cannot encode webp.' );
-		}
+		$this->require_format( 'webp' );
 		$id = Attachments::create( 'animated.gif' );
 		AttachmentConverter::convert( $id );
 

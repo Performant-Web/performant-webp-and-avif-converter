@@ -13,12 +13,14 @@ use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Core\Jobs;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Covers Batch\BulkRun.
  */
 class BulkRunTest extends WP_UnitTestCase {
+	use Formats;
 
 	/**
 	 * Attachment IDs handed to the converter, in order.
@@ -29,9 +31,7 @@ class BulkRunTest extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
-		if ( ! Probe::can( 'webp' ) ) {
-			$this->markTestSkipped( 'This server cannot encode webp.' );
-		}
+		$this->require_format( 'webp' );
 		$this->converted = array();
 		delete_option( Jobs::OPTION );
 		wp_clear_scheduled_hook( Jobs::HOOK, array( BulkRun::JOB ) );
