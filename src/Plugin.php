@@ -37,6 +37,9 @@ final class Plugin {
 		Files\Checker::register();
 		Serve\Rewriter::register();
 		Rest\Routes::register();
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'webp-avif', Cli\Command::class );
+		}
 
 		/**
 		 * Fires once the plugin has booted.

@@ -96,8 +96,27 @@ final class BulkRun {
 	 * @return string done or skipped.
 	 */
 	private static function handle( int $id ): string {
-		if ( null !== Record::get( $id ) ) {
+		$action = self::eligible( $id );
+		if ( 'already_converted' === $action ) {
 			return 'done';
+		}
+		if ( 'skipped' === $action ) {
+			return 'skipped';
+		}
+		$result = AttachmentConverter::convert( $id );
+		return 'converted' === $result['status'] ? 'done' : 'skipped';
+	}
+
+	/**
+	 * What a run does with one attachment: convert, already_converted, or skipped (its skip still holds).
+	 * The step and the CLI dry run both use this, so they cannot disagree.
+	 *
+	 * @param int $id Attachment ID.
+	 * @return string convert, already_converted or skipped.
+	 */
+	public static function eligible( int $id ): string {
+		if ( null !== Record::get( $id ) ) {
+			return 'already_converted';
 		}
 		$skip = Record::skipped( $id );
 		if ( null !== $skip ) {
@@ -108,16 +127,15 @@ final class BulkRun {
 				return 'skipped';
 			}
 		}
-		$result = AttachmentConverter::convert( $id );
-		return 'converted' === $result['status'] ? 'done' : 'skipped';
+		return 'convert';
 	}
 
 	/**
-	 * The next attachment ID above $after, or null.
+	 * The next attachment ID above $after, or null. Public for the CLI dry run, which walks the same order.
 	 *
 	 * @param int $after Cursor.
 	 */
-	private static function next( int $after ): ?int {
+	public static function next( int $after ): ?int {
 		global $wpdb;
 		// A live walk of the library; a cache would be wrong. The query is prepared.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
