@@ -115,3 +115,15 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perfconv-security-probe.php'
 	);
 }
+
+/**
+ * Test-only lazy-load stand-in (tests/e2e/fixtures/lazy-swap.php, #56): `on` copies it into the tests
+ * site's mu-plugins, `off` removes it.
+ */
+export function lazySwap( action: 'on' | 'off' ): void {
+	testsCli(
+		action === 'on'
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-webp-and-avif-converter/tests/e2e/fixtures/lazy-swap.php wp-content/mu-plugins/perfconv-lazy-swap.php'
+			: 'rm -f wp-content/mu-plugins/perfconv-lazy-swap.php'
+	);
+}

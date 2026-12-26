@@ -301,7 +301,11 @@ Edge cases to test: empty library; a library with 1 image; an attachment whose f
 2. **Default qualities (WebP 80, AVIF 60).** Guesses. The developer tests a fixed set of photos and a screenshot, compares size and visual difference, and sets defaults with the numbers written down. Resolver: the developer.
 3. **Memory guard factor and floor.** Answered: `Guard::FACTOR` is 2.5. Measured on PHP 8 with GD 2.3.3 and Imagick (peak process memory over width × height × 4, JPEG decode, Imagick also WebP-encoded): 12 MP gave 2.2 (GD) and 4.2 (Imagick); 40 MP gave 1.4 (GD) and 3.3 (Imagick). The 12 MP figures include the fixed cost of the PHP and library baseline, so 2.5 is cautious for GD, the only decoder `memory_limit` bounds (Imagick allocates natively). Not re-run on a 128 MB limit: the guard compares the estimate with half of the free memory, whatever the limit.
 4. **EXIF and colour profile in copies.** Does the editor copy or strip them for each format, and which is better for the owner? Resolver: the developer, with a test, then the choice goes in the readme.
-5. **How often does the `<picture>` wrap break a builder, lazy-load plugin or lightbox?** A test against the top builders and lightboxes decides the "Not covered" list. Resolver: the developer, who writes the text.
+5. **How often does the `<picture>` wrap break a builder, lazy-load plugin or lightbox?** A test against the top builders and lightboxes decides the "Not covered" list. Resolver: the developer, who writes the text. Answered for three cases by `tests/e2e/serve.spec.ts` (#56), one line each:
+   - Block theme with core's "Expand on click" lightbox: nothing breaks; the browser fetches the AVIF and the lightbox opens.
+   - WooCommerce gallery zoom and PhotoSwipe lightbox: the test runs only with `WOOCOMMERCE=on`; it was skipped on the run that added it, so this case is not yet answered.
+   - Lazy-load that moves the inner `<img>`'s `src` and `srcset` to `data-` attributes and restores them on scroll: nothing breaks; the image is visible and the AVIF is fetched.
+   The "Not covered" text stays as #37 wrote it.
 6. **Does `wp_content_img_tag` see the images in classic-editor content and widgets?** To verify against the developer docs and a test. Resolver: the developer.
 7. **Does core already output WebP sub-sizes or AVIF in a way that overlaps?** Core's `image_editor_output_format` filter exists; whether to use it for sizes is left out of v0.1. Resolver: the developer reads the code and the developer docs and writes what is found.
 
