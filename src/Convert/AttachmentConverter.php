@@ -148,7 +148,7 @@ class AttachmentConverter {
 	}
 
 	/**
-	 * Sources in order: original, full, then sizes by width ascending. A file shared by two keys appears once.
+	 * Sources in order: full, then sizes by width ascending. A file shared by two keys appears once.
 	 *
 	 * @param int                  $id       Attachment ID.
 	 * @param array<string, mixed> $metadata Metadata.
@@ -173,9 +173,7 @@ class AttachmentConverter {
 			);
 		};
 
-		if ( ! empty( $metadata['original_image'] ) ) {
-			$add( 'original', path_join( $dir, basename( (string) $metadata['original_image'] ) ), 0 );
-		}
+		// The pre-scale original (`original_image`) is never served, so it gets no copy.
 		$add( 'full', $full, (int) ( $metadata['width'] ?? 0 ) );
 
 		$sizes = is_array( $metadata['sizes'] ?? null ) ? $metadata['sizes'] : array();
