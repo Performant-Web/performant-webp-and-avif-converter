@@ -8,19 +8,20 @@
 namespace Performant\ImageConversion\Tests;
 
 use Performant\ImageConversion\Batch\BulkRun;
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Core\Jobs;
 use Performant\ImageConversion\Files\Remover;
 use Performant\ImageConversion\Settings;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Each test works on a sub-site and checks that the blog the test started on is untouched.
  */
 class MultisiteTest extends WP_UnitTestCase {
+	use Formats;
 
 	/**
 	 * The blog the test starts on.
@@ -41,9 +42,7 @@ class MultisiteTest extends WP_UnitTestCase {
 		if ( ! is_multisite() ) {
 			$this->markTestSkipped( 'Needs multisite: run by bin/check --gate (multisite run).' );
 		}
-		if ( ! Probe::can( 'webp' ) ) {
-			$this->markTestSkipped( 'This server cannot encode webp.' );
-		}
+		$this->require_format( 'webp' );
 		$this->site_one = get_current_blog_id();
 		$this->site_two = self::factory()->blog->create();
 		BulkRun::register();

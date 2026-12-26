@@ -8,10 +8,10 @@
 namespace Performant\ImageConversion\Tests;
 
 use Performant\ImageConversion\Batch\BulkRun;
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Core\Jobs;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use RuntimeException;
 use WP_UnitTestCase;
 
@@ -19,11 +19,10 @@ use WP_UnitTestCase;
  * Covers resume of Batch\BulkRun.
  */
 class ResumeTest extends WP_UnitTestCase {
+	use Formats;
 
 	public function test_a_second_step_resumes_at_the_failed_attachment() {
-		if ( ! Probe::can( 'webp' ) ) {
-			$this->markTestSkipped( 'This server cannot encode webp.' );
-		}
+		$this->require_format( 'webp' );
 		delete_option( Jobs::OPTION );
 		wp_clear_scheduled_hook( Jobs::HOOK, array( BulkRun::JOB ) );
 		BulkRun::register();

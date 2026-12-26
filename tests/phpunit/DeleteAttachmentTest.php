@@ -7,21 +7,20 @@
 
 namespace Performant\ImageConversion\Tests;
 
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Files\Remover;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Covers the delete_attachment hook.
  */
 class DeleteAttachmentTest extends WP_UnitTestCase {
+	use Formats;
 
 	public function test_deleting_leaves_no_converted_file() {
-		if ( ! Probe::can( 'webp' ) ) {
-			$this->markTestSkipped( 'This server cannot encode webp.' );
-		}
+		$this->require_format( 'webp' );
 		Remover::register();
 		$id = Attachments::create( 'photo.jpg' );
 		AttachmentConverter::convert( $id );

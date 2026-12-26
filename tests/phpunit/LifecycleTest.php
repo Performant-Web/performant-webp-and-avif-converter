@@ -7,17 +7,18 @@
 
 namespace Performant\ImageConversion\Tests;
 
-use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Lifecycle;
 use Performant\ImageConversion\Store\Record;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\Formats;
 use WP_UnitTestCase;
 
 /**
  * Covers what each lifecycle step writes, keeps and removes.
  */
 class LifecycleTest extends WP_UnitTestCase {
+	use Formats;
 
 	public function test_stored_lists_every_item_section_9_stores() {
 		$this->assertSame(
@@ -173,9 +174,7 @@ class LifecycleTest extends WP_UnitTestCase {
 	 * @return int[]
 	 */
 	private function converted_pair(): array {
-		if ( ! Probe::can( 'webp' ) ) {
-			$this->markTestSkipped( 'This server cannot encode webp.' );
-		}
+		$this->require_format( 'webp' );
 		$ids = array( Attachments::create( 'photo.jpg' ), Attachments::create( 'photo.jpg' ) );
 		foreach ( $ids as $id ) {
 			AttachmentConverter::convert( $id );
