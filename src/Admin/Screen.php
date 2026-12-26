@@ -9,6 +9,8 @@ namespace Performant\ImageConversion\Admin;
 
 use Performant\ImageConversion\Batch\SkipLog;
 use Performant\ImageConversion\Capability\Probe;
+use Performant\ImageConversion\Core\DiagnosticFacts;
+use Performant\ImageConversion\Core\Diagnostics;
 use Performant\ImageConversion\Core\Rest;
 use Performant\ImageConversion\Core\Status;
 use Performant\ImageConversion\Settings;
@@ -119,6 +121,7 @@ final class Screen {
 		self::check();
 		self::settings( $settings );
 		self::not_covered();
+		self::diagnostics();
 		echo '</div>';
 	}
 
@@ -237,6 +240,29 @@ final class Screen {
 	private static function number( string $name, string $label, int $value ): void {
 		echo '<tr><th scope="row"><label for="perfconv-' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></th><td><input type="number" id="perfconv-' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . (int) $value . '" class="small-text">'
 			. ' <span class="perfconv-field-error" data-for="' . esc_attr( $name ) . '" role="alert"></span></td></tr>';
+	}
+
+	/**
+	 * The "Copy diagnostics" section. The block is built only on the &diagnostics=1 view, to keep the main screen's queries down.
+	 */
+	private static function diagnostics(): void {
+		echo '<h2>' . esc_html__( 'Copy diagnostics', 'performant-webp-and-avif-converter' ) . '</h2>';
+		// Reading a flag to show text; nothing is changed by it.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( empty( $_GET['diagnostics'] ) ) {
+			$url = add_query_arg(
+				array(
+					'page'        => self::SLUG,
+					'diagnostics' => 1,
+				),
+				admin_url( 'upload.php' )
+			);
+			echo '<p>' . esc_html__( 'Facts about this site to paste when you ask for help. Nothing is sent anywhere.', 'performant-webp-and-avif-converter' )
+				. ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Show diagnostics', 'performant-webp-and-avif-converter' ) . '</a></p>';
+			return;
+		}
+		echo '<p><textarea readonly id="perfconv-diagnostics" class="large-text code" rows="20">' . esc_textarea( Diagnostics::text( DiagnosticFacts::sections() ) ) . '</textarea></p>'
+			. '<p><button type="button" class="button" id="perfconv-copy">' . esc_html__( 'Copy', 'performant-webp-and-avif-converter' ) . '</button> <span id="perfconv-copied" role="status" aria-live="polite"></span></p>';
 	}
 
 	/**

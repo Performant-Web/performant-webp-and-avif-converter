@@ -38,10 +38,21 @@ final class Plugin {
 		Serve\Rewriter::register();
 		Rest\Routes::register();
 		Admin\Screen::register();
+		add_filter( 'debug_information', array( self::class, 'debug_information' ) );
 
 		/**
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfconv_loaded' );
+	}
+
+	/**
+	 * Adds this plugin's section to Site Health → Info.
+	 *
+	 * @param array<string, mixed> $info Sections.
+	 * @return array<string, mixed>
+	 */
+	public static function debug_information( $info ) {
+		return Core\Diagnostics::debug_information( (array) $info, 'performant-webp-and-avif-converter', 'Performant WebP and AVIF Converter', Core\DiagnosticFacts::sections() );
 	}
 }

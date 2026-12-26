@@ -242,6 +242,23 @@
 				}, showError );
 			};
 		}
+		const copy = $( 'perfconv-copy' );
+		if ( copy ) {
+			copy.onclick = function () {
+				const box = $( 'perfconv-diagnostics' );
+				box.select();
+				window.navigator.clipboard.writeText( box.value ).then(
+					function () {
+						$( 'perfconv-copied' ).textContent = t( 'Copied.' );
+					},
+					function () {
+						$( 'perfconv-copied' ).textContent = t(
+							'Could not copy. Select the text and copy it.'
+						);
+					}
+				);
+			};
+		}
 		$( 'perfconv-settings' ).addEventListener( 'submit', saveSettings );
 
 		loadSkipped( 1 );

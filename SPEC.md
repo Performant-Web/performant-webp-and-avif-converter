@@ -190,6 +190,7 @@ How these were chosen: from what people type (research file), not measured; no k
 | 14 | `Admin\Screen` | The single screen: server support, convert all, skipped, remove, settings, "Not covered" | C3, 1, 7, 8 |
 | 15 | `Rest\Routes` | REST routes for the screen | C4 |
 | 16 | `Cli\Command` | `wp webp-avif` | 5, 7, 12 |
+| 17 | `Core\DiagnosticFacts` | This plugin's facts for the Copy diagnostics block (C8: `Core\Diagnostics` turns sections into text and Site Health fields) | C8, 1, 8, 9 |
 
 **Data.**
 
