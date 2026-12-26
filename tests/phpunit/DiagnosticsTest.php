@@ -21,10 +21,18 @@ use WP_UnitTestCase;
 class DiagnosticsTest extends WP_UnitTestCase {
 
 	/**
+	 * Output buffer level when the test started.
+	 *
+	 * @var int
+	 */
+	private int $ob_level = 0;
+
+	/**
 	 * A known probe result.
 	 */
 	protected function setUp(): void {
 		parent::setUp();
+		$this->ob_level = ob_get_level();
 		set_transient(
 			Probe::TRANSIENT,
 			array(
@@ -33,6 +41,19 @@ class DiagnosticsTest extends WP_UnitTestCase {
 				'causes' => array( 'avif' => 'No image library on this server can encode this format.' ),
 			)
 		);
+	}
+
+	/**
+	 * Clears the request flag here, not in each test: wp_die() throws, so a test that
+	 * fails early would otherwise leak the flag into the tests after it.
+	 */
+	protected function tearDown(): void {
+		unset( $_GET['diagnostics'] );
+		// The refused-editor test throws inside ob_start(); close what it left open.
+		while ( ob_get_level() > $this->ob_level ) {
+			ob_end_clean();
+		}
+		parent::tearDown();
 	}
 
 	/**
@@ -86,9 +107,18 @@ class DiagnosticsTest extends WP_UnitTestCase {
 	}
 
 	public function test_site_health_gets_a_section() {
-		$info = Plugin::debug_information( array() );
-		$this->assertIsArray( $info['performant-webp-and-avif-converter']['fields'] );
-		$this->assertNotEmpty( $info['performant-webp-and-avif-converter']['fields'] );
+		$info   = Plugin::debug_information( array() );
+		$fields = $info['performant-webp-and-avif-converter']['fields'];
+		$this->assertIsArray( $fields );
+		$this->assertNotEmpty( $fields );
+		// Looked up by label: sanitize_key() drops the space, so the key is not the readable name.
+		$values = array_column( $fields, 'value', 'label' );
+		$this->assertSame( PERFCONV_VERSION, $values['Settings: Plugin version'] ?? null );
+		$uploads = wp_get_upload_dir()['basedir'];
+		foreach ( $values as $value ) {
+			$this->assertStringNotContainsString( $uploads, (string) $value );
+			$this->assertStringNotContainsString( untrailingslashit( ABSPATH ), (string) $value );
+		}
 	}
 
 	public function test_the_screen_refuses_an_editor() {
@@ -105,7 +135,6 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		ob_start();
 		Screen::render();
 		$html = (string) ob_get_clean();
-		unset( $_GET['diagnostics'] );
 		$this->assertStringContainsString( '<textarea readonly', $html );
 		$this->assertStringContainsString( PERFCONV_VERSION, $html );
 	}
