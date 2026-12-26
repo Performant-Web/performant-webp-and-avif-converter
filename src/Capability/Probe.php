@@ -116,6 +116,8 @@ final class Probe {
 		$result['editor']  = get_class( $editor );
 		$result['library'] = self::library( $editor );
 
+		// wp_tempnam() lives in an admin include that a REST or cron request has not loaded.
+		require_once ABSPATH . 'wp-admin/includes/file.php';
 		$target = wp_tempnam( 'perfconv-probe' );
 		if ( '' === $target ) {
 			return __( 'No temporary file could be created.', 'performant-webp-and-avif-converter' );
