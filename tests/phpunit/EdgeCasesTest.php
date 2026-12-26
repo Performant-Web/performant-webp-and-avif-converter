@@ -124,6 +124,10 @@ class EdgeCasesTest extends WP_UnitTestCase {
 		}
 		$id = Attachments::create( 'photo.jpg' );
 		AttachmentConverter::convert( $id );
+		// Sizes are global: leave none behind for the next test.
+		for ( $i = 1; $i <= 12; $i++ ) {
+			remove_image_size( 'perfconv_edge_' . $i );
+		}
 
 		$this->go_to( home_url() );
 		$html = wp_get_attachment_image( $id, 'full' );
