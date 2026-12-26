@@ -8,7 +8,7 @@ const PLUGIN = 'performant-webp-and-avif-converter/performant-webp-and-avif-conv
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [ { key: 'upload.php → upload.php?page=performant-webp-and-avif-converter', label: 'WebP and AVIF' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );
