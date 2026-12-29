@@ -306,8 +306,12 @@ Edge cases to test: empty library; a library with 1 image; an attachment whose f
    - WooCommerce gallery zoom and PhotoSwipe lightbox: the test runs only with `WOOCOMMERCE=on`; it was skipped on the run that added it, so this case is not yet answered.
    - Lazy-load that moves the inner `<img>`'s `src` and `srcset` to `data-` attributes and restores them on scroll: nothing breaks; the image is visible and the AVIF is fetched.
    The "Not covered" text stays as #37 wrote it.
-6. **Does `wp_content_img_tag` see the images in classic-editor content and widgets?** To verify against the developer docs and a test. Resolver: the developer.
-7. **Does core already output WebP sub-sizes or AVIF in a way that overlaps?** Core's `image_editor_output_format` filter exists; whether to use it for sizes is left out of v0.1. Resolver: the developer reads the code and the developer docs and writes what is found.
+6. **Does `wp_content_img_tag` see the images in classic-editor content and widgets?** Answered by `tests/phpunit/RewriterPageTest.php` (#57), one line each:
+   - Classic-editor `<img class="wp-image-<id>">` in post content: wrapped (core runs the img tag filter in `the_content`).
+   - Text widget (`widget_text_content`): wrapped, because core runs the img tag filter on that filter too.
+   - Custom HTML widget (`widget_custom_html_content`): not wrapped; the image stays as the owner wrote it. The "Not covered" text does not name this yet; to add it with the readme FAQ in a follow-up.
+   - `[gallery ids="…"]`: wrapped.
+7. **Does core already output WebP sub-sizes or AVIF in a way that overlaps?** Not answered yet: the code reading of core's `wp_get_image_editor` and `image_editor_output_format` path was not done in #57. Left for the developer; no code depends on it.
 
 ## 16. Sources
 
