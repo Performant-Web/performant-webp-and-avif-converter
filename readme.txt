@@ -40,3 +40,4 @@ These images stay as the originals: CSS background images; `<img>` tags that a t
 * "Copy diagnostics" on the screen and a section in Site Health → Info: plain facts to paste when you ask for help. Nothing is sent anywhere.
 * A background job that fails 3 times in a row stops and says why in the event log; uninstall also removes the job locks.
 * Uninstall removes the WebP and AVIF copies it made, then its data, unless "keep data" is ticked. Originals are never touched, and `.webp` or `.avif` files next to images it never handled stay.
+* The memory guard measures against the larger of the server's memory limit and the image memory limit WordPress grants. When one of them is unlimited, it uses the other, so an image too big for it is skipped as "too large", not decoded.

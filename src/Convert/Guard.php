@@ -188,14 +188,41 @@ class Guard {
 	}
 
 	/**
-	 * Free memory in bytes after raising the image limit, or null when unlimited.
+	 * Free memory in bytes after raising the image limit, or null when the server has no limit.
 	 */
 	private static function free_memory(): ?int {
+		$current = self::to_bytes( (string) ini_get( 'memory_limit' ) );
+		$max = defined( 'WP_MAX_MEMORY_LIMIT' ) ? (string) constant( 'WP_MAX_MEMORY_LIMIT' ) : '256M';
+		/** This filter is documented in wp-includes/functions.php (wp_raise_memory_limit). */
+		$image = self::to_bytes( (string) apply_filters( 'image_memory_limit', $max ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own filter, read as wp_raise_memory_limit() reads it.
 		wp_raise_memory_limit( 'image' );
-		$limit = (string) ini_get( 'memory_limit' );
-		if ( '' === $limit || '-1' === $limit ) {
-			return null;
-		}
-		return (int) wp_convert_hr_to_bytes( $limit ) - memory_get_usage();
+		$limit = self::bounded_limit( $current, $image );
+		return null === $limit ? null : $limit - memory_get_usage();
+	}
+
+	/**
+	 * The limit the guard measures against, in bytes, or null when there is none.
+	 *
+	 * Either limit at -1 (unlimited) does not count while the other is finite: a raise to unlimited
+	 * (WP_MAX_MEMORY_LIMIT at -1, as on PHP CLI), or a limit left unlimited by an earlier raise in
+	 * the same request, is not memory the server has. An image too big for the finite one is
+	 * skipped, not decoded (SPEC §7).
+	 *
+	 * @param int $current The memory_limit now, in bytes; -1 for none.
+	 * @param int $image   The limit WordPress grants for images, in bytes; -1 for none.
+	 */
+	public static function bounded_limit( int $current, int $image ): ?int {
+		$limit = max( $current, $image ); // -1 loses to any finite limit.
+		return $limit < 0 ? null : $limit;
+	}
+
+	/**
+	 * A memory limit in bytes; -1 when there is none.
+	 *
+	 * @param string $limit A memory_limit value, such as "128M" or "-1".
+	 */
+	private static function to_bytes( string $limit ): int {
+		$limit = trim( $limit );
+		return ( '' === $limit || '-1' === $limit ) ? -1 : (int) wp_convert_hr_to_bytes( $limit );
 	}
 }
