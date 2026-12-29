@@ -39,6 +39,9 @@ final class Plugin {
 		Rest\Routes::register();
 		Admin\Screen::register();
 		add_filter( 'debug_information', array( self::class, 'debug_information' ) );
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'webp-avif', Cli\Command::class );
+		}
 
 		/**
 		 * Fires once the plugin has booted.
