@@ -192,7 +192,7 @@ class Guard {
 	 */
 	private static function free_memory(): ?int {
 		$current = self::to_bytes( (string) ini_get( 'memory_limit' ) );
-		$max = defined( 'WP_MAX_MEMORY_LIMIT' ) ? (string) constant( 'WP_MAX_MEMORY_LIMIT' ) : '256M';
+		$max     = defined( 'WP_MAX_MEMORY_LIMIT' ) ? (string) constant( 'WP_MAX_MEMORY_LIMIT' ) : '256M';
 		/** This filter is documented in wp-includes/functions.php (wp_raise_memory_limit). */
 		$image = self::to_bytes( (string) apply_filters( 'image_memory_limit', $max ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own filter, read as wp_raise_memory_limit() reads it.
 		wp_raise_memory_limit( 'image' );
