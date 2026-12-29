@@ -13,6 +13,12 @@ Makes WebP and AVIF copies of your images on your own server. No account, no cre
 
 Performant WebP and AVIF Converter is in development and not yet released.
 
+== WP-CLI ==
+
+* `wp webp-avif convert [--dry-run]` converts the Media Library, and carries on where an interrupted run stopped. `--dry-run` lists what it would do and changes nothing.
+* `wp webp-avif status [--format=table|json]` shows what this server can make, the counts and the jobs.
+* `wp webp-avif remove <id>... | --all [--yes]` removes the converted copies of some images or of all of them. Originals are never touched.
+
 == Frequently Asked Questions ==
 
 = Why was an image skipped? =
