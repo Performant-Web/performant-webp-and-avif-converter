@@ -1,4 +1,5 @@
 === Performant WebP and AVIF Converter ===
+Contributors: performantweb
 Tags: webp, avif, image converter, images, performance
 Requires at least: 6.8
 Tested up to: 7.2
@@ -11,7 +12,17 @@ Makes WebP and AVIF copies of your images on your own server. No account, no cre
 
 == Description ==
 
-Performant WebP and AVIF Converter is in development and not yet released.
+Performant WebP and AVIF Converter makes WebP and AVIF copies of your images on your own server, using WordPress's own image editor. There is no account to create and no credits to buy, and nothing is sent to a service.
+
+Your originals are never changed or deleted. A copy is kept only if it is smaller than the file it came from; otherwise the original is served and the skip is listed with its reason.
+
+To convert your existing library, press "Convert all" on the WebP and AVIF screen under Media. It works one image per step, so a large library does not overload the server. The run is resumable: if it stops, it carries on where it left off, and you can cancel it at any time.
+
+Pages are served through `<picture>` markup: the browser gets AVIF or WebP when it supports them, and the original image is the fallback. The plugin writes no server rules, so a page cache or CDN serves the same markup to every visitor and the browser chooses the format.
+
+If you are looking for an imagify alternative that keeps your images on your own server, this is it.
+
+Not every image is covered. The "Not covered" section of the screen says which ones stay as the originals.
 
 == WP-CLI ==
 
@@ -19,7 +30,27 @@ Performant WebP and AVIF Converter is in development and not yet released.
 * `wp webp-avif status [--format=table|json]` shows what this server can make, the counts and the jobs.
 * `wp webp-avif remove <id>... | --all [--yes]` removes the converted copies of some images or of all of them. Originals are never touched.
 
+== Installation ==
+
+1. Install and activate the plugin.
+2. Open Media → WebP and AVIF. Read the sentence "This server can make…" at the top of the screen: it says which formats this server can make.
+3. Press "Convert all" to convert your existing images.
+
+New uploads are converted automatically from the moment the plugin is active. Nothing in your existing library is converted until you press "Convert all".
+
+== External services ==
+
+This plugin makes no outside requests.
+
 == Frequently Asked Questions ==
+
+= This server can make WebP. It cannot make AVIF. =
+
+The same sentence appears on the WebP and AVIF screen. The formats depend on the image library on this server. Images still get WebP copies. Ask your host whether that library can write AVIF.
+
+= This server cannot make WebP or AVIF. =
+
+The same sentence appears on the WebP and AVIF screen. Nothing is converted on this server and the original images are served as they are. Ask your host whether the image library can write WebP or AVIF.
 
 = Why was an image skipped? =
 
@@ -34,9 +65,25 @@ Each skipped image is listed with its reason and, where there is one, a fix:
 * The copy could not be saved in the uploads folder. Check that the uploads folder is writable and the disk has space.
 * Conversion failed. Copy the diagnostics from this screen and paste them in the support forum.
 
+= Does it change my original images? =
+
+No. Originals are never changed or deleted. WebP and AVIF copies are written next to them in the uploads folder.
+
+= What happens on uninstall? =
+
+Uninstall removes the WebP and AVIF copies the plugin made, then its data, unless "Keep data on uninstall" is ticked. With that option ticked, the copies stay on disk but are not served. Originals are never touched.
+
+= Does it work with my page cache or CDN? =
+
+Yes. The plugin writes no server rules and does not read the browser's Accept header, so the markup is the same for every visitor, and a page cache or CDN that keys on the URL serves it unchanged.
+
 = Which images does it not cover? =
 
 These images stay as the originals: CSS background images; `<img>` tags that a theme or page builder prints without WordPress's image functions; images hotlinked from other sites; images in custom fields.
+
+= Getting help =
+
+Copy the diagnostics from the WebP and AVIF screen and paste them in the support forum.
 
 == Changelog ==
 
