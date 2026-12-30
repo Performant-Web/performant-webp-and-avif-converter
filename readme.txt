@@ -1,4 +1,5 @@
 === Performant WebP and AVIF Converter ===
+Contributors: performantweb
 Tags: webp, avif, image converter, images, performance
 Requires at least: 6.8
 Tested up to: 7.2
