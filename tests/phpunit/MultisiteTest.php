@@ -106,7 +106,7 @@ class MultisiteTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_sub_site_image_is_wrapped_on_its_front_end_and_the_same_id_on_site_one_is_not() {
-		$id = $this->on_site_two(
+		list( $id, $file ) = $this->on_site_two(
 			function () {
 				$id = Attachments::create( 'photo.jpg' );
 				AttachmentConverter::convert( $id );
@@ -114,10 +114,15 @@ class MultisiteTest extends WP_UnitTestCase {
 
 				$html = wp_get_attachment_image( $id, 'large' );
 				$this->assertSame( 1, substr_count( $html, '<picture>' ) );
-				return $id;
+				return array( $id, (string) get_post_meta( $id, '_wp_attached_file', true ) );
 			}
 		);
 
+		// Site one must not hold the sub-site's attachment under this ID, or the check below proves nothing.
+		$this->assertTrue(
+			null === get_post( $id ) || (string) get_post_meta( $id, '_wp_attached_file', true ) !== $file,
+			'Site one has no attachment with the sub-site\'s file under this ID.'
+		);
 		// Site one has no such image, or another one with this ID. Either way its markup is left alone.
 		$this->assertStringNotContainsString( '<picture', wp_get_attachment_image( $id, 'large' ) );
 	}

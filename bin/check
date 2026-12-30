@@ -305,23 +305,43 @@ check_budget() {
 	# plugin's, so it is held off in both states. Action Scheduler (a dev-stack
 	# plugin) deletes its migration flag on any plugin's deactivation, which adds
 	# 8 queries to every later load until its migration action runs again (#229).
-	# So our plugin is deactivated with Action Scheduler not loaded, and both
-	# states see the same flag. Kept out of the script below.
+	# So before each side's warm-up, and again after our plugin is deactivated, the
+	# flag is set to complete and due events run (as in document-library#208). The
+	# EXIT trap puts the option back as it was. Kept out of the script below.
 	# shellcheck disable=SC2016 # expands inside the stack
 	step budget budget.log "$WP_FN
 "'set -e
-		w() { wp_in_stack "$@"; }
-		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
-		queries() { w profile stage --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"' --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
-		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
-		trap "w plugin activate performant-webp-and-avif-converter $net --quiet" EXIT
-		queries >/dev/null
-		on=$(lower)
-		w plugin deactivate performant-webp-and-avif-converter $net --skip-plugins=action-scheduler --quiet
-		queries >/dev/null
-		off=$(lower)
-		echo "front-end queries: active $on, inactive $off"
-		[ "$on" -le "$off" ]'
+			w() { wp_in_stack "$@"; }
+			net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
+			had=0; prev=""
+			if w option get action_scheduler_migration_status >/dev/null 2>&1; then had=1; prev="$(w option get action_scheduler_migration_status)"; fi
+			restore() {
+				if [ "$had" = 1 ]; then w option update action_scheduler_migration_status "$prev" >/dev/null
+				elif w option get action_scheduler_migration_status >/dev/null 2>&1; then w option delete action_scheduler_migration_status >/dev/null
+				fi
+				w plugin activate performant-webp-and-avif-converter $net --quiet
+			}
+			trap restore EXIT
+			settle() { w option update action_scheduler_migration_status complete >/dev/null; w cron event run --due-now >/dev/null; }
+			measure() { # measure LABEL: prints one load'"'"'s stage rows, sets Q to their total
+				echo "load: $1"
+				w profile stage --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"' --fields=stage,query_count --format=csv >/tmp/budget-rows.csv
+				cat /tmp/budget-rows.csv
+				Q=$(awk -F, "NR > 1 { s += \$2 } END { print s + 0 }" /tmp/budget-rows.csv)
+			}
+			lower() { # lower SIDE: two measured loads, the lower total stands
+				measure "$1, first"; a=$Q; measure "$1, second"; b=$Q
+				[ "$a" -le "$b" ] && Q=$a || Q=$b
+			}
+			settle; measure "warm-up, active" >/dev/null
+			lower active; on=$Q
+			echo "hooks, active:"; w profile hook --all --spotlight
+			w plugin deactivate performant-webp-and-avif-converter $net --skip-plugins=action-scheduler --quiet
+			settle; measure "warm-up, inactive" >/dev/null
+			lower inactive; off=$Q
+			echo "hooks, inactive:"; w profile hook --all --spotlight
+			echo "front-end queries: active $on, inactive $off"
+			[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
 	if [ "$STATUS" = 0 ]; then
 		report PASS Budget "+0 queries on a front-end load (${line#front-end queries: })" "$SECS"
