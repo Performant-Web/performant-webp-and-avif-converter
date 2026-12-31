@@ -151,7 +151,7 @@ class ScreenTest extends WP_UnitTestCase {
 
 	public function test_the_attachment_screen_links_to_the_removal_for_an_administrator() {
 		$post   = $this->converted_attachment();
-		$fields = apply_filters( 'attachment_fields_to_edit', array(), $post );
+		$fields = AttachmentLinks::fields( array(), $post );
 		$this->assertArrayHasKey( 'perfconv_webp_avif', $fields );
 		$this->assertStringContainsString( 'WebP, AVIF: 2 files', $fields['perfconv_webp_avif']['html'] );
 		$this->assertStringContainsString( 'page=' . Screen::SLUG, $fields['perfconv_webp_avif']['html'] );
@@ -160,7 +160,7 @@ class ScreenTest extends WP_UnitTestCase {
 
 	public function test_the_attachment_screen_link_has_the_same_url_as_the_row_action() {
 		$post     = $this->converted_attachment();
-		$fields   = apply_filters( 'attachment_fields_to_edit', array(), $post );
+		$fields   = AttachmentLinks::fields( array(), $post );
 		$row_html = AttachmentLinks::row_actions( array(), $post )['perfconv_remove'];
 		preg_match( '/href="([^"]+)"/', $row_html, $row );
 		$this->assertStringContainsString( 'href="' . $row[1] . '"', $fields['perfconv_webp_avif']['html'] );
@@ -169,11 +169,11 @@ class ScreenTest extends WP_UnitTestCase {
 	public function test_the_attachment_screen_has_no_field_for_an_editor() {
 		$post = $this->converted_attachment();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertArrayNotHasKey( 'perfconv_webp_avif', apply_filters( 'attachment_fields_to_edit', array(), $post ) );
+		$this->assertArrayNotHasKey( 'perfconv_webp_avif', AttachmentLinks::fields( array(), $post ) );
 	}
 
 	public function test_the_attachment_screen_has_no_field_without_a_record() {
 		$post = get_post( self::factory()->attachment->create( array( 'post_mime_type' => 'image/jpeg' ) ) );
-		$this->assertArrayNotHasKey( 'perfconv_webp_avif', apply_filters( 'attachment_fields_to_edit', array(), $post ) );
+		$this->assertArrayNotHasKey( 'perfconv_webp_avif', AttachmentLinks::fields( array(), $post ) );
 	}
 }
