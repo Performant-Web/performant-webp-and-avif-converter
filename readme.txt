@@ -83,7 +83,7 @@ Yes. The plugin writes no server rules and does not read the browser's Accept he
 
 = Which images does it not cover? =
 
-These images stay as the originals: CSS background images; `<img>` tags that a theme or page builder prints without WordPress's image functions; images hotlinked from other sites; images in custom fields.
+These images stay as the originals: CSS background images; `<img>` tags that a theme or page builder prints without WordPress's image functions, and images in a Custom HTML widget; images hotlinked from other sites; images in custom fields.
 
 = Getting help =
 
@@ -94,7 +94,7 @@ Copy the diagnostics from the WebP and AVIF screen and paste them in the support
 = 0.1.0 =
 * In development.
 * The WebP and AVIF quality settings now take effect. WordPress was resetting the quality to its own default when it changed the file type. Defaults stay at WebP 80 and AVIF 60, measured on a fixed set of images.
-* One screen under Media, "WebP and AVIF": status, what this server can make, Convert all with progress, Skipped, Remove converted files, settings and what is not covered.
+* One screen under Media, "WebP and AVIF": status, what this server can make, Convert all with progress, Skipped, Remove converted files, settings and what is not covered. "What is not covered" names images in a Custom HTML widget, on the screen and in the FAQ.
 * "Copy diagnostics" on the screen and a section in Site Health → Info: plain facts to paste when you ask for help. Nothing is sent anywhere.
 * A background job that fails 3 times in a row stops and says why in the event log; uninstall also removes the job locks.
 * Uninstall removes the WebP and AVIF copies it made, then its data, unless "keep data" is ticked. Originals are never touched, and `.webp` or `.avif` files next to images it never handled stay.

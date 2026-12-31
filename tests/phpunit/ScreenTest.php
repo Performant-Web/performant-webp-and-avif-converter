@@ -53,6 +53,20 @@ class ScreenTest extends WP_UnitTestCase {
 		return (string) ob_get_clean();
 	}
 
+	/**
+	 * The "Not covered" sentence, as the screen and the readme FAQ both say it (SPEC §15.6, F11).
+	 */
+	private const NOT_COVERED = "These images stay as the originals: CSS background images; <img> tags that a theme or page builder prints without WordPress's image functions, and images in a Custom HTML widget; images hotlinked from other sites; images in custom fields.";
+
+	public function test_the_not_covered_list_names_the_custom_html_widget() {
+		$this->assertStringContainsString( esc_html( self::NOT_COVERED ), $this->page() );
+	}
+
+	public function test_the_readme_faq_repeats_the_not_covered_sentence_word_for_word() {
+		$readme = (string) file_get_contents( PERFCONV_DIR . '/readme.txt' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		$this->assertStringContainsString( str_replace( '<img>', '`<img>`', self::NOT_COVERED ), $readme );
+	}
+
 	public function test_an_editor_is_refused() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->expectException( 'WPDieException' );

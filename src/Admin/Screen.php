@@ -270,6 +270,6 @@ final class Screen {
 	 */
 	private static function not_covered(): void {
 		echo '<h2>' . esc_html__( 'Not covered', 'performant-webp-and-avif-converter' ) . '</h2><p>'
-			. esc_html__( "These images stay as the originals: CSS background images; <img> tags that a theme or page builder prints without WordPress's image functions; images hotlinked from other sites; images in custom fields.", 'performant-webp-and-avif-converter' ) . '</p>';
+			. esc_html__( "These images stay as the originals: CSS background images; <img> tags that a theme or page builder prints without WordPress's image functions, and images in a Custom HTML widget; images hotlinked from other sites; images in custom fields.", 'performant-webp-and-avif-converter' ) . '</p>';
 	}
 }
