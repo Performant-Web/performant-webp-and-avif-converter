@@ -8,6 +8,7 @@
 namespace Performant\ImageConversion\Cli;
 
 use Performant\ImageConversion\Batch\BulkRun;
+use Performant\ImageConversion\Batch\SkipLog;
 use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Core\Jobs;
 use Performant\ImageConversion\Files\Checker;
@@ -24,6 +25,20 @@ final class Command {
 	private const LOCK_MAX  = 60;
 
 	/**
+	 * Put before each progress line; "Site <id>: " under --network.
+	 *
+	 * @var string
+	 */
+	private string $prefix = '';
+
+	/**
+	 * Under --network a held lock fails that site instead of stopping the command.
+	 *
+	 * @var bool
+	 */
+	private bool $network = false;
+
+	/**
 	 * Converts the Media Library. A run that was interrupted is continued.
 	 *
 	 * ## OPTIONS
@@ -31,11 +46,18 @@ final class Command {
 	 * [--dry-run]
 	 * : List what would be converted and change nothing.
 	 *
+	 * [--network]
+	 * : On a multisite network, run each site in turn and end with one line per site.
+	 *
 	 * @param string[]             $args       Positional arguments (none).
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function convert( $args = array(), $assoc_args = array() ): void {
 		unset( $args );
+		if ( ! empty( $assoc_args['network'] ) ) {
+			$this->convert_network( ! empty( $assoc_args['dry-run'] ) );
+			return;
+		}
 		if ( ! Probe::can( 'webp' ) && ! Probe::can( 'avif' ) ) {
 			WP_CLI::error( 'This server cannot make WebP or AVIF.' );
 			return;
@@ -61,11 +83,18 @@ final class Command {
 	 * [--format=<format>]
 	 * : table or json. Default table.
 	 *
+	 * [--network]
+	 * : On a multisite network, one row per site.
+	 *
 	 * @param string[]             $args       Positional arguments (none).
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function status( $args = array(), $assoc_args = array() ): void {
 		unset( $args );
+		if ( ! empty( $assoc_args['network'] ) ) {
+			$this->status_network( (string) ( $assoc_args['format'] ?? 'table' ) );
+			return;
+		}
 		$data = array(
 			'probe'  => Probe::sentence( Probe::result() ),
 			'counts' => Record::counts(),
@@ -142,6 +171,147 @@ final class Command {
 	}
 
 	/**
+	 * Runs convert, or the dry run, on every site, then prints one line per site.
+	 *
+	 * @param bool $dry_run Whether to only list.
+	 */
+	private function convert_network( bool $dry_run ): void {
+		$this->require_network();
+		if ( $dry_run ) {
+			( new NetworkRunner() )->run(
+				'dry-run',
+				function ( int $id ): array {
+					WP_CLI::log( sprintf( 'Site %1$d (%2$s)', $id, home_url() ) );
+					$this->dry_run();
+					return array();
+				}
+			);
+			return;
+		}
+		$rows   = ( new NetworkRunner() )->run( 'convert', fn( int $id ): array => $this->convert_site( $id ) );
+		$failed = array();
+		foreach ( $rows as $row ) {
+			WP_CLI::log( sprintf( 'Site %1$d (%2$s): %3$s', $row['site_id'], $row['url'], $this->summary( $row ) ) );
+			if ( $row['failed'] ) {
+				$failed[] = $row['site_id'];
+			}
+		}
+		if ( $failed ) {
+			WP_CLI::error( sprintf( "These sites failed: %s. See each site's Skipped list.", implode( ', ', $failed ) ) );
+			return;
+		}
+		WP_CLI::success( sprintf( 'Converted %d sites.', count( wp_list_filter( $rows, array( 'state' => 'converted' ) ) ) ) );
+	}
+
+	/**
+	 * The words after a site's name in the --network summary.
+	 *
+	 * @param array<string, mixed> $row A NetworkRunner row.
+	 */
+	private function summary( array $row ): string {
+		switch ( $row['state'] ) {
+			case 'inactive':
+				return 'plugin not active on this site';
+			case 'cannot':
+				return 'cannot convert here: ' . $row['message'];
+			case 'failed':
+				return 'failed: ' . $row['message'];
+		}
+		return sprintf( '%1$d done, %2$d skipped, %3$d left', $row['done'], $row['skipped'], $row['left'] );
+	}
+
+	/**
+	 * One status row per site; starts no job.
+	 *
+	 * @param string $format table or json.
+	 */
+	private function status_network( string $format ): void {
+		$this->require_network();
+		$rows = array();
+		foreach ( ( new NetworkRunner() )->run( 'status', fn(): array => $this->site_counts() ) as $row ) {
+			$rows[] = array(
+				'site'      => $row['site_id'],
+				'url'       => $row['url'],
+				'state'     => $row['state'],
+				'converted' => $row['done'],
+				'skipped'   => $row['skipped'],
+				'left'      => $row['left'],
+			);
+		}
+		if ( 'json' === $format ) {
+			WP_CLI::log( (string) wp_json_encode( $rows ) );
+			return;
+		}
+		\WP_CLI\Utils\format_items( 'table', $rows, array( 'site', 'url', 'state', 'converted', 'skipped', 'left' ) );
+	}
+
+	/**
+	 * Record::counts() of the current site, as a NetworkRunner result.
+	 *
+	 * @return array<string, int>
+	 */
+	private function site_counts(): array {
+		$counts = Record::counts();
+		return array(
+			'done'    => $counts['converted'],
+			'skipped' => $counts['skipped'],
+			'left'    => max( 0, $counts['total'] - $counts['converted'] - $counts['skipped'] ),
+		);
+	}
+
+	/**
+	 * Stops with exit 1 before anything runs when this is not a network.
+	 */
+	private function require_network(): void {
+		if ( ! is_multisite() ) {
+			WP_CLI::error( 'This is not a multisite network.' );
+		}
+	}
+
+	/**
+	 * Converts the current site for --network: the same run and step limits as convert.
+	 *
+	 * @param int $site_id Site ID.
+	 * @return array<string, mixed> A NetworkRunner row result.
+	 */
+	private function convert_site( int $site_id ): array {
+		$this->prefix  = sprintf( 'Site %d: ', $site_id );
+		$this->network = true;
+		$before        = $this->failures();
+		try {
+			$started = BulkRun::start();
+			if ( is_wp_error( $started ) ) {
+				return array(
+					'failed'  => true,
+					'message' => $started->get_error_message(),
+				);
+			}
+			$status = $this->drive( BulkRun::JOB );
+		} finally {
+			$this->prefix  = '';
+			$this->network = false;
+		}
+		$result = array(
+			'done'    => $status['done'],
+			'skipped' => $status['skipped'],
+			'left'    => max( 0, $status['total'] - $status['done'] - $status['skipped'] ),
+		);
+		if ( 'done' !== $status['state'] || $this->failures() > $before ) {
+			$result['failed']  = true;
+			$result['message'] = 'done' === $status['state'] ? 'could not write converted files' : 'the run ended ' . $status['state'];
+		}
+		return $result;
+	}
+
+	/**
+	 * Skipped attachments whose copies could not be written.
+	 */
+	private function failures(): int {
+		$counts = SkipLog::counts();
+		return ( $counts['write_failed'] ?? 0 ) + ( $counts['error'] ?? 0 );
+	}
+
+	/**
 	 * Lists what a run would do, in run order. Writes nothing.
 	 */
 	private function dry_run(): void {
@@ -171,6 +341,7 @@ final class Command {
 	 *
 	 * @param string $name Job name.
 	 * @return array{state:string, done:int, skipped:int, total:int}
+	 * @throws \RuntimeException Under --network when another run holds this site's lock; NetworkRunner fails the site.
 	 */
 	private function drive( string $name ): array {
 		$waited = 0;
@@ -181,6 +352,9 @@ final class Command {
 			if ( $status['updated'] === $before['updated'] && $status['cursor'] === $before['cursor'] && $status['done'] === $before['done'] && $this->active( $status ) ) {
 				// Another process holds the lock.
 				if ( $waited >= self::LOCK_MAX ) {
+					if ( $this->network ) {
+						throw new \RuntimeException( 'another run holds the lock' );
+					}
 					WP_CLI::error( 'Another run holds the lock. Try again when it finishes.' );
 					return $status;
 				}
@@ -189,7 +363,7 @@ final class Command {
 				continue;
 			}
 			$waited = 0;
-			WP_CLI::log( sprintf( '%1$d done, %2$d skipped, %3$d left', $status['done'], $status['skipped'], max( 0, $status['total'] - $status['done'] - $status['skipped'] ) ) );
+			WP_CLI::log( $this->prefix . sprintf( '%1$d done, %2$d skipped, %3$d left', $status['done'], $status['skipped'], max( 0, $status['total'] - $status['done'] - $status['skipped'] ) ) );
 		} while ( $this->active( $status ) );
 		return $status;
 	}

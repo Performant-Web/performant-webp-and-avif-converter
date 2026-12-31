@@ -7,12 +7,22 @@
 
 namespace Performant\ImageConversion\Tests;
 
+use Performant\ImageConversion\Batch\BulkRun;
+use Performant\ImageConversion\Capability\Probe;
+use Performant\ImageConversion\Cli\Command;
 use Performant\ImageConversion\Convert\AttachmentConverter;
 use Performant\ImageConversion\Core\Jobs;
 use Performant\ImageConversion\Files\Remover;
 use Performant\ImageConversion\Lifecycle;
 use Performant\ImageConversion\Tests\Lab\Attachments;
+use Performant\ImageConversion\Tests\Lab\WpCli;
 use WP_UnitTestCase;
+
+if ( ! class_exists( 'WP_CLI', false ) ) {
+	require_once __DIR__ . '/Lab/WpCli.php';
+	require_once __DIR__ . '/Lab/WpCliUtils.php';
+	class_alias( WpCli::class, 'WP_CLI' );
+}
 
 /**
  * Covers the originals.
@@ -73,5 +83,46 @@ class OriginalsUntouchedTest extends WP_UnitTestCase {
 		Lifecycle::uninstall();
 
 		$this->assertSame( $before, Attachments::hashes( $id ) );
+	}
+
+	public function test_convert_network_leaves_every_sites_originals_alone() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs multisite: run by bin/check --gate (multisite run).' );
+		}
+		BulkRun::register();
+		WpCli::reset();
+		$sites = array( get_current_blog_id(), self::factory()->blog->create(), self::factory()->blog->create() );
+		$probe = Probe::result();
+		$ids   = array();
+		foreach ( $sites as $site ) {
+			switch_to_blog( $site );
+			update_option( 'active_plugins', array( plugin_basename( PERFCONV_FILE ) ) );
+			set_transient( Probe::TRANSIENT, $probe, HOUR_IN_SECONDS );
+			delete_option( Jobs::OPTION );
+			$ids[ $site ] = Attachments::create( 'photo.jpg' );
+			Remover::remove( $ids[ $site ] );
+			restore_current_blog();
+		}
+		$before = $this->network_hashes( $ids );
+
+		( new Command() )->convert( array(), array( 'network' => true ) );
+
+		$this->assertSame( $before, $this->network_hashes( $ids ) );
+	}
+
+	/**
+	 * Hashes of every original, per site.
+	 *
+	 * @param array<int, int> $ids Attachment ID per site ID.
+	 * @return array<int, array<string, string>>
+	 */
+	private function network_hashes( array $ids ): array {
+		$out = array();
+		foreach ( $ids as $site => $id ) {
+			switch_to_blog( $site );
+			$out[ $site ] = Attachments::hashes( $id );
+			restore_current_blog();
+		}
+		return $out;
 	}
 }
