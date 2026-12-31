@@ -156,17 +156,45 @@ class EdgeCasesTest extends WP_UnitTestCase {
 		};
 		add_filter( 'upload_dir', $mover );
 
-		$id = Attachments::create( 'photo.jpg' );
-		$this->assertStringStartsWith( $moved, (string) get_attached_file( $id ) );
-		AttachmentConverter::convert( $id );
+		try {
+			$id = Attachments::create( 'photo.jpg' );
+			$this->assertStringStartsWith( $moved, (string) get_attached_file( $id ) );
+			AttachmentConverter::convert( $id );
 
-		$copies = Attachments::copies( $id );
-		$this->assertNotEmpty( $copies );
-		foreach ( $copies as $copy ) {
-			$this->assertStringStartsWith( $moved, $copy );
-			$this->assertFileExists( substr( $copy, 0, (int) strrpos( $copy, '.' ) ) );
+			$copies = Attachments::copies( $id );
+			$this->assertNotEmpty( $copies );
+			foreach ( $copies as $copy ) {
+				$this->assertStringStartsWith( $moved, $copy );
+				$this->assertFileExists( substr( $copy, 0, (int) strrpos( $copy, '.' ) ) );
+			}
+			$this->assertSame( count( $copies ), Remover::remove( $id ) );
+			$this->assertSame( array(), Attachments::copies( $id ) );
+		} finally {
+			remove_filter( 'upload_dir', $mover );
+			$this->delete_folder( $moved );
 		}
-		$this->assertSame( count( $copies ), Remover::remove( $id ) );
-		$this->assertSame( array(), Attachments::copies( $id ) );
+	}
+
+	/**
+	 * Removes a folder and everything in it. The test leaves nothing on disk for the next run (as Remover's test does).
+	 *
+	 * @param string $dir Absolute path of the folder to remove.
+	 */
+	private function delete_folder( string $dir ): void {
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+		$items = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ),
+			\RecursiveIteratorIterator::CHILD_FIRST
+		);
+		foreach ( $items as $item ) {
+			if ( $item->isDir() ) {
+				rmdir( $item->getPathname() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Removing the test's own temporary folder.
+			} else {
+				wp_delete_file( $item->getPathname() );
+			}
+		}
+		rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Removing the test's own temporary folder.
 	}
 }
