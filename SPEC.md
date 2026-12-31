@@ -69,6 +69,8 @@ Read 2026-12-25 from the WordPress.org plugin API and the first page of 1 and 2 
 | Converts images in `/plugins` and `/themes` directories | not doing: only Media Library images | §7 |
 | Server rewrite rules (their loader modes) | not doing: markup only, because rules cannot be written on many managed hosts and break behind CDNs | §7 |
 
+**v0.2 parity.** None of the rows above says "later", so the v0.2 write-up adds no row to this table, and it adds no fact about another plugin. The v0.2 features come from the "later" lines elsewhere in this file (§7 v0.2, §11, §15).
+
 ## 5. Search keywords
 
 | Field | Value |
@@ -119,6 +121,15 @@ How these were chosen: from what people type (research file), not measured; no k
 - **Outside conversion services or a CDN:** none (§6.4).
 - **Lazy-load, CDN or cache-plugin settings:** we do not touch other plugins (STANDARDS N9).
 
+**v0.2 additions** (from the lines of this file that say "later", "not in v0.1" or "to add in a follow-up"). Each needs no outside connection, no dependency, no new personal data and no new stored data.
+
+| Capability | In v0.2 | Where |
+| --- | --- | --- |
+| **v0.2** WP-CLI over a whole multisite network: `wp webp-avif convert --network` and `status --network` (the "network-wide bulk" §11 leaves out of v0.1) | yes | F10 |
+| **v0.2** The "Not covered" list names the custom HTML widget (§15.6) | yes | F11 |
+
+**Not in v0.2, left to Mike's decision** (see the pull request): a network-admin screen for network-wide bulk (it needs a network option, so it changes uninstall); `remove --network`; a strip-EXIF option; converting `/themes` and `/plugins` images; server rewrite rules. The "Not doing (v1)" list above stands.
+
 ## 8. User flows and acceptance criteria
 
 1. **F1. See what this server can do.** Open the screen.
@@ -165,6 +176,22 @@ How these were chosen: from what people type (research file), not measured; no k
 9. **F9. WP-CLI.** `wp webp-avif convert`.
    - [ ] Given `wp webp-avif convert --dry-run`, then it lists what it would convert and changes nothing.
    - [ ] Given `convert` is interrupted and run again, then it resumes and does not convert an image twice.
+10. **F10. Convert a whole multisite network from WP-CLI (v0.2).** `wp webp-avif convert --network`, `wp webp-avif status --network`.
+    - [ ] Given a network of three sites with the plugin active on each, when `convert --network` runs, then it takes the sites in ID order, switches to each, runs that site's own bulk run (F3: one attachment per step, that site's lock, that site's cursor in its own `perfconv_run`), restores the site, and ends with one line per site: done, skipped, left.
+    - [ ] Given `convert --network` is interrupted and run again, then each site resumes from its own cursor, a site already finished is passed in one step, and no attachment is converted twice (F9).
+    - [ ] Given a site where the plugin is not active, then it is passed over and the summary says "plugin not active on this site"; nothing is written there.
+    - [ ] Given a site whose uploads folder cannot be written, then that site's failures go to its own skip log with the cause (§6.9), the run goes on to the next site, and the command exits with a non-zero code and says which sites failed.
+    - [ ] Given a site whose server probe (F1) says neither format can be made, then that site is reported "cannot convert here" with the cause and no conversion runs (§6.11); each site uses its own probe result.
+    - [ ] Given `--network` on a single-site install, then the command stops with "This is not a multisite network." and changes nothing.
+    - [ ] Given `convert --network --dry-run`, then it lists what it would convert per site and changes nothing (F9).
+    - [ ] Given `status --network`, then it prints each site's converted, skipped and left counts, read from that site's record counts, with no conversion.
+    - [ ] Given the command is run, then no attachment on any site is read outside the per-step guard (§9 memory guard) and every original is byte for byte the same (§6.1).
+    - States: empty (a network with no images: every site shows 0 left); error (above); permission (WP-CLI runs as the server user; there is no web route, so no REST or screen permission is added).
+11. **F11. The "Not covered" list names the custom HTML widget (v0.2).** Screen → "Not covered".
+    - [ ] Given the screen, when the owner opens "Not covered", then the list also says that images in a Custom HTML widget stay as the owner wrote them (§15.6), in the same plain words as the other entries.
+    - [ ] Given a Custom HTML widget with an image, when its page renders, then the image is not wrapped (this is the §15.6 behaviour, kept; a test fixes it so the text cannot become untrue).
+    - [ ] Given an editor or subscriber, then the screen and its routes are refused as before (F7).
+    - States: the list is static text, so it has no empty or error state. The readme FAQ line is not part of this pull request (readme.txt is outside the issue); it is added in the build issue.
 
 ## 9. Design
 
@@ -191,6 +218,9 @@ How these were chosen: from what people type (research file), not measured; no k
 | 15 | `Rest\Routes` | REST routes for the screen | C4 |
 | 16 | `Cli\Command` | `wp webp-avif` | 5, 7, 12 |
 | 17 | `Core\DiagnosticFacts` | This plugin's facts for the Copy diagnostics block (C8: `Core\Diagnostics` turns sections into text and Site Health fields) | C8, 1, 8, 9 |
+| 18 | **v0.2** `Cli\NetworkRunner` | For F10: lists the sites, switches to each, calls 7 and 1 for it, restores the site, and returns one summary row per site. It stores nothing of its own: each site's run state is its `perfconv_run` | 7, 1, 16 |
+
+**v0.2 design.** `Cli\Command` (16) gains the `--network` flag and hands the work to `Cli\NetworkRunner` (18). The runner never holds more than one site switched at a time, restores the site in a `finally`, and takes each site's job lock (C5) so two runs on one site cannot overlap. It reads the site list with `get_sites()` in pages, so a network of thousands of sites does not load every site at once. F11 changes only the text of `Admin\Screen` (14). No new option, meta key, table, route or hook; the Data table above is unchanged, so uninstall (§14) is unchanged.
 
 **Data.**
 
@@ -230,6 +260,7 @@ Converted files live next to the original with `.webp` and `.avif` appended to t
 | `src/Files/*` | F6, F8, uninstall (§14) | administrator |
 | `src/Admin/Screen`, `src/Rest/*` | F1, F3, F4, F6, F7, F8 | administrator; editor and subscriber must be refused |
 | `src/Cli/Command` | F9 | administrator (CLI) |
+| `src/Cli/NetworkRunner` (v0.2) | F10 | administrator (CLI) |
 | `src/Settings` | F7, F2, F3 (the options and filters they read) | administrator (screen and REST check it) |
 
 ## 10. Performance budget
@@ -242,6 +273,8 @@ Converted files live next to the original with `.webp` and `.avif` appended to t
 | Our admin screen | ≤ 15 queries and ≤ 300 ms on the large fixture (10,000 attachments); counts come from one aggregate query, not a loop | QUALITY.md §5 |
 | Background work (bulk, check) | one attachment per step; each step stops by 20 s; at most 50 attachments per request even if time remains | job runner; large fixture nightly |
 | Autoload added | < 2 KB (STANDARDS §4.3); both options have autoload off | a test |
+| **v0.2** Front-end page, any page | F10 and F11 add no code to any front-end request: the runner loads only under WP-CLI and the new text only on our admin screen. +0 queries, 0 bytes | the same PR gate as the lines above |
+| **v0.2** `convert --network` | same per-step limits as Background work above, per site; one site switched at a time; at most one page of sites in memory | a WP-CLI test on a three-site fixture; nightly on a large network is not set until the developer has one (§15.8) |
 
 ## 11. Compatibility
 
@@ -276,6 +309,13 @@ Converted files live next to the original with `.webp` and `.avif` appended to t
 | F7 | PHPUnit `PermissionsTest` (every route: logged out, subscriber, editor) | refused; no write |
 | F9 | WP-CLI test | `--dry-run` writes nothing; resume works |
 | STANDARDS N4 | outbound-request logger (QUALITY.md) | zero requests made by the plugin in every flow |
+| F10 (v0.2) | WP-CLI test `NetworkConvertTest` on the multisite suite: three sites, one with the plugin inactive, one with an unwritable uploads folder | per-site summary lines; inactive site untouched; failing site named and exit code non-zero; the others converted |
+| F10 (v0.2) | WP-CLI test: kill after the second site's first image, run again | resumes per site; no repeat; finished sites passed |
+| F10 (v0.2) | WP-CLI test: `--network` on a single site; `--dry-run`; `status --network` | refused with the message; nothing written; counts match each site's record |
+| F10, §6.1 (v0.2) | PHPUnit `OriginalsUntouchedTest` extended to every site of the fixture network | hashes identical |
+| F10 (v0.2) | check that `get_current_blog_id()` is the starting site after the command, including after a failing site | the starting site is restored |
+| F11 (v0.2) | PHPUnit `RewriterPageTest` case for `widget_custom_html_content`; e2e: the "Not covered" list text | not wrapped; the list names the custom HTML widget |
+| F5 (v0.2) | the Playwright WooCommerce gallery spec must run with `WOOCOMMERCE=on` in the nightly job, not skip (§15.5) | the case in §15.5 is answered |
 
 Edge cases to test: empty library; a library with 1 image; an attachment whose file is missing; a read-only uploads folder (error with cause, no fatal); disk full (the copy is removed, a failure recorded); a file name with spaces, Unicode, and `+`; a `.JPG` upper-case extension; an image with an `-scaled` original; a very large `srcset`; an attachment replaced by a "regenerate thumbnails" run (copies are rebuilt or dropped, never stale); a plugin that changes the upload folder; a multisite sub-site; a site on `WP_CONTENT_DIR` outside the web root; two simultaneous runs (a per-job lock).
 
@@ -328,6 +368,8 @@ Edge cases to test: empty library; a library with 1 image; an attachment whose f
    - Custom HTML widget (`widget_custom_html_content`): not wrapped; the image stays as the owner wrote it. The "Not covered" text does not name this yet; to add it with the readme FAQ in a follow-up.
    - `[gallery ids="…"]`: wrapped.
 7. **Does core already output WebP sub-sizes or AVIF in a way that overlaps?** Not answered yet: the code reading of core's `wp_get_image_editor` and `image_editor_output_format` path was not done in #57. Left for the developer; no code depends on it.
+8. **(v0.2) How big a network will `convert --network` meet?** No large multisite fixture exists. The developer builds one (for example 200 sites of 50 images) and records time and memory here; the per-step rules in §10 do not depend on the answer. Resolver: the developer, in the F10 build issue.
+9. **(v0.2) Should `remove --network` exist?** It deletes files on every site, so it is left to Mike (see the pull request). Until he decides, `remove` acts on one site, as in v0.1.
 
 ## 16. Sources
 
