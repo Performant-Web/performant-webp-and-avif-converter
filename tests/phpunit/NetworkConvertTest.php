@@ -259,13 +259,11 @@ class NetworkConvertTest extends WP_UnitTestCase {
 			restore_current_blog();
 		}
 
-		$this->assertNull( $this->run_command(
-				'convert',
-				array(
-					'network' => true,
-					'dry-run' => true,
-				)
-			) );
+		$flags = array(
+			'network' => true,
+			'dry-run' => true,
+		);
+		$this->assertNull( $this->run_command( 'convert', $flags ) );
 
 		foreach ( $this->sites as $site ) {
 			$this->assertContains( sprintf( 'Site %1$d (%2$s)', $site, get_home_url( $site ) ), WpCli::$logs );
@@ -282,13 +280,11 @@ class NetworkConvertTest extends WP_UnitTestCase {
 		Record::skip( $this->images[ $this->sites[1] ][0], 'not_smaller' );
 		restore_current_blog();
 
-		$this->assertNull( $this->run_command(
-				'status',
-				array(
-					'network' => true,
-					'format'  => 'json',
-				)
-			) );
+		$flags = array(
+			'network' => true,
+			'format'  => 'json',
+		);
+		$this->assertNull( $this->run_command( 'status', $flags ) );
 
 		$rows = json_decode( (string) end( WpCli::$logs ), true );
 		$this->assertSame( $this->sites, array_column( $rows, 'site' ) );
