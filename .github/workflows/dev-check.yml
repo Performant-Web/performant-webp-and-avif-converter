@@ -25,7 +25,7 @@ concurrency:
 jobs:
   dev-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35 # the full suite (bin/check --gate on a src change) took 22 min on 12-30; #94 timed out twice at 20
     permissions:
       contents: read
       pull-requests: read
