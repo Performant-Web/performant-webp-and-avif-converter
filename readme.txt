@@ -26,8 +26,8 @@ Not every image is covered. The "Not covered" section of the screen says which o
 
 == WP-CLI ==
 
-* `wp webp-avif convert [--dry-run]` converts the Media Library, and carries on where an interrupted run stopped. `--dry-run` lists what it would do and changes nothing.
-* `wp webp-avif status [--format=table|json]` shows what this server can make, the counts and the jobs.
+* `wp webp-avif convert [--dry-run] [--network]` converts the Media Library, and carries on where an interrupted run stopped. `--dry-run` lists what it would do and changes nothing. On a multisite network, `--network` runs each site in turn and ends with one line per site.
+* `wp webp-avif status [--format=table|json] [--network]` shows what this server can make, the counts and the jobs.
 * `wp webp-avif remove <id>... | --all [--yes]` removes the converted copies of some images or of all of them. Originals are never touched.
 
 == Installation ==
