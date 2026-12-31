@@ -145,7 +145,8 @@ final class Rewriter {
 		if ( '' === $sources ) {
 			return $html;
 		}
-		self::$in_picture[ $src ] = true;
+		// Not recorded here: the same image may appear twice on a page and each occurrence needs its own <picture>.
+		// Owner-written pictures are recorded by scan_pictures, which runs before core tags images.
 		return '<picture>' . $sources . $html . '</picture>';
 	}
 
