@@ -138,6 +138,7 @@ How these were chosen: from what people type (research file), not measured; no k
    - [ ] Given the result of the test, then it comes from a real test encode of a tiny built-in image, run when the screen opens or on "Test again", and stored for 24 hours; never run on a front-end page load.
 2. **F2. Convert on upload.** Upload an image.
    - [ ] Given a JPEG upload on a server that can make WebP and AVIF, when WordPress finishes making its sizes, then each of the original and every size has a `.webp` and a `.avif` copy next to it (for example `photo-300x200.jpg.webp`), recorded in the attachment's meta.
+     When WordPress scaled a large upload, the `-scaled` file is the original that gets copies; the pre-scale file (`original_image`) is never served, so it gets none.
    - [ ] Given a converted copy that is not smaller than its source, then it is deleted, nothing is recorded for that format and size, and the skip reason is "not smaller".
    - [ ] Given an animated GIF, then nothing is made and the skip reason is "animated".
    - [ ] Given a PNG with transparency, then the WebP and AVIF copies keep the transparency.
