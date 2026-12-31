@@ -361,7 +361,7 @@ Edge cases to test: empty library; a library with 1 image; an attachment whose f
    The choice follows §13: the plugin asks the editor to strip nothing and add nothing, so the copy has whatever the editor keeps. Originals are never touched. The readme FAQ "Do the WebP and AVIF copies keep EXIF data?" says so. A strip-EXIF option is not in scope (§7).
 5. **How often does the `<picture>` wrap break a builder, lazy-load plugin or lightbox?** A test against the top builders and lightboxes decides the "Not covered" list. Resolver: the developer, who writes the text. Answered for three cases by `tests/e2e/serve.spec.ts` (#56), one line each:
    - Block theme with core's "Expand on click" lightbox: nothing breaks; the browser fetches the AVIF and the lightbox opens.
-   - WooCommerce gallery zoom and PhotoSwipe lightbox: the test runs only with `WOOCOMMERCE=on`; it was skipped on the run that added it, so this case is not yet answered.
+   - WooCommerce gallery zoom and PhotoSwipe lightbox: nothing breaks. Run with WooCommerce active (`WOOCOMMERCE=on`), `tests/e2e/serve.spec.ts` passed, not skipped: the browser fetches the AVIF, zoom shows and the PhotoSwipe lightbox opens (#97).
    - Lazy-load that moves the inner `<img>`'s `src` and `srcset` to `data-` attributes and restores them on scroll: nothing breaks; the image is visible and the AVIF is fetched.
    The "Not covered" text stays as #37 wrote it.
 6. **Does `wp_content_img_tag` see the images in classic-editor content and widgets?** Answered by `tests/phpunit/RewriterPageTest.php` (#57), one line each:

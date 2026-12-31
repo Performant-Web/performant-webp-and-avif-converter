@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { lazySwap } from './utils/debug-log';
 
 // SPEC F5 and §15.5: the converted image is served on a block theme with core's lightbox, in a
-// WooCommerce gallery with zoom and lightbox, and with a lazy-load script that swaps src and srcset.
+// WooCommerce gallery with zoom and lightbox (runs only with WOOCOMMERCE=on, never skips there), and with a lazy-load script that swaps src and srcset.
 const PHOTO = path.join( __dirname, '../fixtures/images/photo.jpg' );
 
 async function convertAll( page: Page ): Promise< void > {
