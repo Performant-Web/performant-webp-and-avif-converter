@@ -52,8 +52,10 @@ class LargeNetworkTest extends WP_UnitTestCase {
 		if ( ! Probe::can( 'webp' ) ) {
 			$this->markTestSkipped( 'This server cannot encode webp.' );
 		}
-		$sites  = (int) ( getenv( 'PERFCONV_LARGE_NETWORK_SITES' ) ?: 200 );
-		$images = (int) ( getenv( 'PERFCONV_LARGE_NETWORK_IMAGES' ) ?: 50 );
+		$sites  = (int) getenv( 'PERFCONV_LARGE_NETWORK_SITES' );
+		$sites  = $sites > 0 ? $sites : 200;
+		$images = (int) getenv( 'PERFCONV_LARGE_NETWORK_IMAGES' );
+		$images = $images > 0 ? $images : 50;
 		WpCli::reset();
 		BulkRun::register();
 		Remover::register();
@@ -73,8 +75,8 @@ class LargeNetworkTest extends WP_UnitTestCase {
 		$began   = 0.0;
 		add_action(
 			'switch_blog',
-			static function ( $new, $old, $context ) use ( &$longest, &$began ) {
-				unset( $new, $old );
+			static function ( $site, $prev, $context ) use ( &$longest, &$began ) {
+				unset( $site, $prev );
 				if ( 'switch' === $context ) {
 					$began = microtime( true );
 				} else {
