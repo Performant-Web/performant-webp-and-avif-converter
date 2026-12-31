@@ -69,6 +69,10 @@ Each skipped image is listed with its reason and, where there is one, a fix:
 
 No. Originals are never changed or deleted. WebP and AVIF copies are written next to them in the uploads folder.
 
+= Do the WebP and AVIF copies keep EXIF data? =
+
+It depends on the image editor your server uses; the plugin changes nothing. With Imagick, the copies keep the EXIF data (camera, date, GPS if the photo had it) and the colour profile. With GD, the copies keep neither. Your originals are never changed, so they keep everything. If you do not want location data on your site, remove it from the original before you upload it. The Media screen's diagnostics show which editor you have.
+
 = What happens on uninstall? =
 
 Uninstall removes the WebP and AVIF copies the plugin made, then its data, unless "Keep data on uninstall" is ticked. With that option ticked, the copies stay on disk but are not served. Originals are never touched.
@@ -89,6 +93,7 @@ Copy the diagnostics from the WebP and AVIF screen and paste them in the support
 
 = 0.1.0 =
 * In development.
+* The WebP and AVIF quality settings now take effect. WordPress was resetting the quality to its own default when it changed the file type. Defaults stay at WebP 80 and AVIF 60, measured on a fixed set of images.
 * One screen under Media, "WebP and AVIF": status, what this server can make, Convert all with progress, Skipped, Remove converted files, settings and what is not covered.
 * "Copy diagnostics" on the screen and a section in Site Health → Info: plain facts to paste when you ask for help. Nothing is sent anywhere.
 * A background job that fails 3 times in a row stops and says why in the event log; uninstall also removes the job locks.

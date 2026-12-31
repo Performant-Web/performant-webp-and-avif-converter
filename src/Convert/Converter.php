@@ -38,11 +38,18 @@ class Converter {
 
 		$editor->maybe_exif_rotate();
 		$editor->set_quality( $quality );
+		// Core resets the quality to its own default when the output type differs from the source, inside save(),
+		// so a quality set above is lost. The filter is what that reset reads (measured: SPEC §15.2).
+		$keep_quality = static function () use ( $quality ) {
+			return $quality;
+		};
+		add_filter( 'wp_editor_set_quality', $keep_quality, PHP_INT_MAX );
 
 		// Always the source path plus the suffix, never built from request input (SPEC §13).
 		// A file with that exact name can only be ours, so it is overwritten.
 		$destination = $source . '.' . $format;
 		$saved       = $editor->save( $destination, 'image/' . $format );
+		remove_filter( 'wp_editor_set_quality', $keep_quality, PHP_INT_MAX );
 		if ( is_wp_error( $saved ) ) {
 			self::remove( $destination );
 			return array(
