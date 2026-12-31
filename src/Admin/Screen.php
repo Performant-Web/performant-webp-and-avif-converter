@@ -31,12 +31,12 @@ final class Screen {
 	private static string $hook = '';
 
 	/**
-	 * Hooks the menu, the script and the Media Library row action.
+	 * Hooks the menu, the script and the attachment links.
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
-		add_filter( 'media_row_actions', array( self::class, 'row_actions' ), 10, 2 );
+		AttachmentLinks::register();
 	}
 
 	/**
@@ -71,28 +71,6 @@ final class Screen {
 				'removeId'  => self::remove_id(),
 			)
 		);
-	}
-
-	/**
-	 * Adds "Remove converted files" for an attachment that has copies.
-	 *
-	 * @param array<string, string> $actions Row actions.
-	 * @param \WP_Post              $post    The attachment.
-	 * @return array<string, string>
-	 */
-	public static function row_actions( $actions, $post ) {
-		if ( ! current_user_can( 'manage_options' ) || null === Record::get( (int) $post->ID ) ) {
-			return $actions;
-		}
-		$url                        = add_query_arg(
-			array(
-				'page'   => self::SLUG,
-				'remove' => (int) $post->ID,
-			),
-			admin_url( 'upload.php' )
-		);
-		$actions['perfconv_remove'] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Remove converted files', 'performant-webp-and-avif-converter' ) . '</a>';
-		return $actions;
 	}
 
 	/**

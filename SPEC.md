@@ -219,6 +219,7 @@ How these were chosen: from what people type (research file), not measured; no k
 | 16 | `Cli\Command` | `wp webp-avif` | 5, 7, 12 |
 | 17 | `Core\DiagnosticFacts` | This plugin's facts for the Copy diagnostics block (C8: `Core\Diagnostics` turns sections into text and Site Health fields) | C8, 1, 8, 9 |
 | 18 | **v0.2** `Cli\NetworkRunner` | For F10: lists the sites, switches to each, calls 7 and 1 for it, restores the site, and returns one summary row per site. It stores nothing of its own: each site's run state is its `perfconv_run` | 7, 1, 16 |
+| 19 | `Admin\AttachmentLinks` | "Remove converted files" on the Media row and on the attachment's own screen (F6); both links use one URL | C3, 12, 14 |
 
 **v0.2 design.** `Cli\Command` (16) gains the `--network` flag and hands the work to `Cli\NetworkRunner` (18). The runner never holds more than one site switched at a time, restores the site in a `finally`, and takes each site's job lock (C5) so two runs on one site cannot overlap. It reads the site list with `get_sites()` in pages, so a network of thousands of sites does not load every site at once. F11 changes only the text of `Admin\Screen` (14). No new option, meta key, table, route or hook; the Data table above is unchanged, so uninstall (§14) is unchanged.
 
