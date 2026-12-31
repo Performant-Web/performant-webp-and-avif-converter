@@ -199,7 +199,7 @@ How these were chosen: from what people type (research file), not measured; no k
 | Converted files `*.webp`, `*.avif` | uploads folder, next to each source (`photo.jpg.webp`) | none | yes, every one recorded; then `<source>.webp` and `<source>.avif` next to each source of an attachment that carries our meta (strays whose record was lost). The same names next to other images stay: another converter may have made them |
 | Per-attachment record (formats and sizes made, bytes before and after, quality used, time) | post meta `_perfconv_record` | none | yes |
 | Per-attachment skip reason | post meta `_perfconv_skip` | none | yes |
-| Settings (on upload, WebP quality, AVIF quality, formats on or off) | one option `perfconv_settings`, autoload off | on upload on; WebP 80; AVIF 60 (defaults to be confirmed by test, §15.2) | yes |
+| Settings (on upload, WebP quality, AVIF quality, formats on or off) | one option `perfconv_settings`, autoload off | on upload on; WebP 80; AVIF 60 (measured, §15.2) | yes |
 | Server support result | transient `perfconv_probe`, 24 hours | none | yes |
 | Bulk run state (cursor, counts, cancel flag) | one option `perfconv_run`, autoload off, via the job runner (C5) | none | yes |
 | Job locks | options `perfconv_lock_<job>`, autoload off, expire after the step | none | yes, by the prefix `perfconv_lock_`, unless keep data |
@@ -298,9 +298,25 @@ Edge cases to test: empty library; a library with 1 image; an attachment whose f
 ## 15. Open questions
 
 1. **Which server setups can make WebP and AVIF?** The research states GD and Imagick version needs "from memory". The developer builds a test matrix (PHP × GD or Imagick × AVIF) in the ci repo and records the result in this section. Resolver: the developer, first issue.
-2. **Default qualities (WebP 80, AVIF 60).** Guesses. The developer tests a fixed set of photos and a screenshot, compares size and visual difference, and sets defaults with the numbers written down. Resolver: the developer.
+2. **Default qualities (WebP 80, AVIF 60).** Answered by `tests/phpunit/QualityDefaultsTest.php` (#58); the defaults stay. Measured through `Convert\Converter` on the dev image (PHP 8.3, GD bundled 2.1.0-compatible, Imagick), per editor: bytes of the copy over bytes of the source, and PSNR against the source (both at no more than 600 px wide; Imagick mean squared error). Rule: the lowest tested quality whose PSNR is at least 38 dB on every photo; when the current default meets it, it stays. Every photo at every tested quality was at least 39.5 dB, so the rule alone would allow WebP 70 and AVIF 50; the defaults 80 and 60 are kept as the middle of the range, with a margin on small images. The screenshot and the alpha PNG are reported, not used to choose. Table (ratio / PSNR dB):
+
+   | Image | WebP 70 | 75 | 80 | 85 | AVIF 50 | 55 | 60 | 65 | 70 |
+   |---|---|---|---|---|---|---|---|---|---|
+   | photo.jpg, GD | 0.34 / 44.5 | 0.36 / 44.7 | 0.42 / 46.1 | 0.50 / 47.1 | 0.15 / 43.4 | 0.18 / 44.5 | 0.22 / 45.5 | 0.25 / 46.4 | 0.30 / 47.2 |
+   | photo.jpg, Imagick | 0.34 / 44.5 | 0.36 / 44.7 | 0.42 / 46.1 | 0.50 / 47.1 | 0.13 / 43.8 | 0.16 / 44.9 | 0.20 / 46.0 | 0.23 / 47.1 | 0.27 / 48.1 |
+   | panorama.jpg, GD | 0.31 / 49.4 | 0.32 / 49.7 | 0.37 / 50.7 | 0.44 / 51.6 | 0.12 / 48.0 | 0.15 / 49.1 | 0.18 / 50.1 | 0.21 / 51.5 | 0.24 / 52.4 |
+   | panorama.jpg, Imagick | 0.31 / 49.4 | 0.32 / 49.7 | 0.37 / 50.7 | 0.44 / 51.6 | 0.11 / 48.7 | 0.14 / 50.0 | 0.16 / 51.5 | 0.19 / 53.2 | 0.21 / 54.8 |
+   | exif-rotated.jpg, GD | 0.35 / 42.2 | 0.37 / 42.2 | 0.44 / 43.6 | 0.50 / 44.3 | 0.22 / 39.5 | 0.23 / 40.4 | 0.24 / 40.6 | 0.29 / 41.0 | 0.35 / 41.7 |
+   | exif-rotated.jpg, Imagick | 0.37 / 42.2 | 0.39 / 42.2 | 0.45 / 43.6 | 0.52 / 44.3 | 0.31 / 39.7 | 0.34 / 40.2 | 0.36 / 40.8 | 0.40 / 41.5 | 0.44 / 41.7 |
+   | alpha.png, both | 1.43 / 44.3 | 1.47 / 44.8 | 1.59 / 45.1 | 1.69 / 45.3 | 1.10 / 39.7 | 1.11 / 39.8 | 1.12 / 39.9 | 1.13 / 39.9 | 1.15 / 39.9 |
+   | screenshot.png, both | 2.13 / 41.8 | 2.19 / 41.9 | 2.32 / 40.3 | 2.49 / 43.0 | 0.43 / 44.1 | 0.43 / 44.7 | 0.44 / 44.9 | 0.44 / 45.6 | 0.44 / 45.7 |
+
+   (alpha.png and screenshot.png rows: the GD AVIF figures; Imagick's are within 0.2 dB, and its screenshot AVIF ratio is 0.25.) For the flat PNGs the WebP copy is larger than the source at every tested quality, and the AVIF copy of `alpha.png` is too, so the size check (§7) discards them; that is the rule working, not a default to tune. Found while measuring: core resets the editor's quality to its own default when the output type differs from the source, inside `save()`, so the quality setting had no effect before #58; `Converter` now keeps it through the `wp_editor_set_quality` filter, and a test fails if it stops working. To regenerate the table, run PHPUnit with `PERFCONV_PRINT_QUALITY=1`.
 3. **Memory guard factor and floor.** Answered: `Guard::FACTOR` is 2.5. Measured on PHP 8 with GD 2.3.3 and Imagick (peak process memory over width × height × 4, JPEG decode, Imagick also WebP-encoded): 12 MP gave 2.2 (GD) and 4.2 (Imagick); 40 MP gave 1.4 (GD) and 3.3 (Imagick). The 12 MP figures include the fixed cost of the PHP and library baseline, so 2.5 is cautious for GD, the only decoder `memory_limit` bounds (Imagick allocates natively). Not re-run on a 128 MB limit: the guard compares the estimate with half of the free memory, whatever the limit.
-4. **EXIF and colour profile in copies.** Does the editor copy or strip them for each format, and which is better for the owner? Resolver: the developer, with a test, then the choice goes in the readme.
+4. **EXIF and colour profile in copies.** Answered by `QualityDefaultsTest` (#58), per editor and format, read back with Imagick from a copy of a JPEG that has EXIF and an ICC profile (quality 80):
+   - Imagick, WebP and AVIF: EXIF kept, ICC profile kept.
+   - GD, WebP and AVIF: EXIF dropped, ICC profile dropped.
+   The choice follows §13: the plugin asks the editor to strip nothing and add nothing, so the copy has whatever the editor keeps. Originals are never touched. The readme FAQ "Do the WebP and AVIF copies keep EXIF data?" says so. A strip-EXIF option is not in scope (§7).
 5. **How often does the `<picture>` wrap break a builder, lazy-load plugin or lightbox?** A test against the top builders and lightboxes decides the "Not covered" list. Resolver: the developer, who writes the text. Answered for three cases by `tests/e2e/serve.spec.ts` (#56), one line each:
    - Block theme with core's "Expand on click" lightbox: nothing breaks; the browser fetches the AVIF and the lightbox opens.
    - WooCommerce gallery zoom and PhotoSwipe lightbox: the test runs only with `WOOCOMMERCE=on`; it was skipped on the run that added it, so this case is not yet answered.

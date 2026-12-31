@@ -44,6 +44,7 @@ class LabTest extends WP_UnitTestCase {
 			'animated-gif' => array( 'animated.gif', 64, 64, 'image/gif' ),
 			'animated-png' => array( 'animated.png', 64, 64, 'image/png' ),
 			'animated-web' => array( 'animated.webp', 64, 64, 'image/webp' ),
+			'screenshot'   => array( 'screenshot.png', 1200, 700, 'image/png' ),
 			'grows'        => array( 'grows.png', 64, 64, 'image/png' ),
 			'huge'         => array( 'huge-40mp.jpg', 7746, 5164, 'image/jpeg' ),
 			'odd-name'     => array( 'name with spaces +ü.JPG', 120, 80, 'image/jpeg' ),

@@ -10,6 +10,7 @@ Committed, not generated at test time (SPEC §12), so every run sees the same by
 | `exif-rotated.jpg` | 300×200 (stored) | JPEG with an EXIF Orientation of 6 (rotate 90° clockwise), written as a minimal APP1 segment. |
 | `one-pixel.png` | 1×1 | The smallest image. |
 | `panorama.jpg` | 6000×400 | Wide JPEG: sine-wave colour bands and ellipses (GD, quality 75). |
+| `screenshot.png` | 1200×700 | Flat-colour UI screenshot: dark top bar, white panels, bar chart, rows of GD bitmap-font text (GD, PNG level 9, about 14 KB). Used by `QualityDefaultsTest` (SPEC §15.2); its WebP copy is larger than the PNG, so it is reported, not used to choose a default. |
 | `animated.gif` | 64×64 | Three frames (Imagick). |
 | `animated.png` | 64×64 | APNG, three frames: `acTL`, `fcTL`, `fdAT` chunks written by hand. |
 | `animated.webp` | 64×64 | Animated WebP, three lossless frames: `VP8X`, `ANIM`, `ANMF` chunks assembled by hand from GD's WebP frames. |
