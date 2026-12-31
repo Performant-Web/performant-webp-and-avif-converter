@@ -270,7 +270,7 @@ Converted files live next to the original with `.webp` and `.avif` appended to t
 | --- | --- | --- |
 | Front-end page with no images | +0 queries, 0 bytes of our code (PR gate); time recorded, judged nightly | QUALITY.md §5 |
 | Front-end page with images: rewrite | +0 extra queries over the same page with the plugin inactive (the record is read from the attachment meta that core already loads per image); 0 disk reads; 0 scripts or styles; added HTML only the `<picture>` and `<source>` elements. Time recorded nightly on the large fixture | PR gate: query count and bytes; nightly: time on 50 images |
-| Upload | one conversion pass added to the upload request; the pass is skipped, with a skip reason, when the memory guard fails. Added time is recorded per megapixel and judged at release, not a PR gate | a test on a 12 MP fixture; release measure |
+| Upload | one conversion pass added to the upload request; the pass is skipped, with a skip reason, when the memory guard fails. Added time is recorded per megapixel and judged at release, not a PR gate | a test on a 12 MP fixture (`UploadTimeTest`); release measure |
 | Our admin screen | ≤ 15 queries and ≤ 300 ms on the large fixture (10,000 attachments); counts come from one aggregate query, not a loop | QUALITY.md §5 |
 | Background work (bulk, check) | one attachment per step; each step stops by 20 s; at most 50 attachments per request even if time remains | job runner; large fixture nightly |
 | Autoload added | < 2 KB (STANDARDS §4.3); both options have autoload off | a test |
