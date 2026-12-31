@@ -26,20 +26,44 @@ class RewriterPageTest extends WP_UnitTestCase {
 	private array $ids = array();
 
 	/**
+	 * The converted attachments, made once for the whole class: converting twenty images is the slow part, so it must not repeat per test.
+	 *
+	 * @var int[]
+	 */
+	private static array $shared_ids = array();
+
+	/**
 	 * The post whose content holds the images.
 	 *
 	 * @var int
 	 */
 	private int $post_id;
 
-	protected function setUp(): void {
-		parent::setUp();
+	public static function set_up_before_class(): void {
+		parent::set_up_before_class();
 		update_option( Settings::OPTION, array( 'on_upload' => false ) );
 		for ( $i = 0; $i < 20; $i++ ) {
 			$id = Attachments::create( 'photo.jpg' );
 			AttachmentConverter::convert( $id );
-			$this->ids[] = $id;
+			self::$shared_ids[] = $id;
 		}
+	}
+
+	public static function tear_down_after_class(): void {
+		foreach ( self::$shared_ids as $id ) {
+			wp_delete_attachment( $id, true );
+		}
+		self::$shared_ids = array();
+		delete_option( Settings::OPTION );
+		parent::tear_down_after_class();
+	}
+
+	protected function setUp(): void {
+		parent::setUp();
+		// A hang fails this test after a minute instead of running out the whole job.
+		set_time_limit( 60 );
+		update_option( Settings::OPTION, array( 'on_upload' => false ) );
+		$this->ids     = self::$shared_ids;
 		$this->post_id = self::factory()->post->create( array( 'post_content' => $this->page_content() ) );
 		// The featured image is also an image in the content: each occurrence must be wrapped.
 		set_post_thumbnail( $this->post_id, $this->ids[19] );
