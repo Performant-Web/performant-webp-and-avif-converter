@@ -34,12 +34,20 @@ class WpCli {
 	public static array $confirms = array();
 
 	/**
+	 * Whether confirm() is answered "no", which WP-CLI ends with exit 0.
+	 *
+	 * @var bool
+	 */
+	public static bool $decline = false;
+
+	/**
 	 * Clears the recordings.
 	 */
 	public static function reset(): void {
 		self::$logs      = array();
 		self::$successes = array();
 		self::$confirms  = array();
+		self::$decline   = false;
 	}
 
 	/**
@@ -65,10 +73,14 @@ class WpCli {
 	 *
 	 * @param string $question   Question.
 	 * @param array  $assoc_args Flags.
+	 * @throws \RuntimeException When the answer is "no", like WP-CLI's halt.
 	 */
 	public static function confirm( $question, $assoc_args = array() ): void {
 		if ( empty( $assoc_args['yes'] ) ) {
 			self::$confirms[] = (string) $question;
+			if ( self::$decline ) {
+				throw new \RuntimeException( 'declined' );
+			}
 		}
 	}
 

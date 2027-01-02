@@ -28,7 +28,7 @@ Not every image is covered. The "Not covered" section of the screen says which o
 
 * `wp webp-avif convert [--dry-run] [--network]` converts the Media Library, and carries on where an interrupted run stopped. `--dry-run` lists what it would do and changes nothing. On a multisite network, `--network` runs each site in turn and ends with one line per site.
 * `wp webp-avif status [--format=table|json] [--network]` shows what this server can make, the counts and the jobs.
-* `wp webp-avif remove <id>... | --all [--yes]` removes the converted copies of some images or of all of them. Originals are never touched.
+* `wp webp-avif remove <id>... | --all [--network] [--yes]` removes the converted copies of some images or of all of them. Originals are never touched. With `--network`, on a multisite network, `--all` runs on every site in turn, after one confirmation, and ends with one line per site.
 
 == Installation ==
 
@@ -93,6 +93,7 @@ Copy the diagnostics from the WebP and AVIF screen and paste them in the support
 
 = 0.1.0 =
 * In development.
+* `wp webp-avif remove --all --network` removes the converted copies on every site of a multisite network, one site at a time, with one line per site. Originals are never touched.
 * The WebP and AVIF quality settings now take effect. WordPress was resetting the quality to its own default when it changed the file type. Defaults stay at WebP 80 and AVIF 60, measured on a fixed set of images.
 * One screen under Media, "WebP and AVIF": status, what this server can make, Convert all with progress, Skipped, Remove converted files, settings and what is not covered. "What is not covered" names images in a Custom HTML widget, on the screen and in the FAQ.
 * An image that has converted copies shows "WebP and AVIF" on its own edit screen and in the attachment details, with "Remove converted files" linking to the same removal as the Media Library.

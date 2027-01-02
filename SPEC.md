@@ -177,7 +177,7 @@ How these were chosen: from what people type (research file), not measured; no k
 9. **F9. WP-CLI.** `wp webp-avif convert`.
    - [ ] Given `wp webp-avif convert --dry-run`, then it lists what it would convert and changes nothing.
    - [ ] Given `convert` is interrupted and run again, then it resumes and does not convert an image twice.
-10. **F10. Convert a whole multisite network from WP-CLI (v0.2).** `wp webp-avif convert --network`, `wp webp-avif status --network`.
+10. **F10. Convert a whole multisite network from WP-CLI (v0.2).** `wp webp-avif convert --network`, `wp webp-avif status --network`, `wp webp-avif remove --all --network`.
     - [ ] Given a network of three sites with the plugin active on each, when `convert --network` runs, then it takes the sites in ID order, switches to each, runs that site's own bulk run (F3: one attachment per step, that site's lock, that site's cursor in its own `perfconv_run`), restores the site, and ends with one line per site: done, skipped, left.
     - [ ] Given `convert --network` is interrupted and run again, then each site resumes from its own cursor, a site already finished is passed in one step, and no attachment is converted twice (F9).
     - [ ] Given a site where the plugin is not active, then it is passed over and the summary says "plugin not active on this site"; nothing is written there.
@@ -188,6 +188,14 @@ How these were chosen: from what people type (research file), not measured; no k
     - [ ] Given `status --network`, then it prints each site's converted, skipped and left counts, read from that site's record counts, with no conversion.
     - [ ] Given the command is run, then no attachment on any site is read outside the per-step guard (§9 memory guard) and every original is byte for byte the same (§6.1).
     - States: empty (a network with no images: every site shows 0 left); error (above); permission (WP-CLI runs as the server user; there is no web route, so no REST or screen permission is added).
+    - `remove --network` (§15.9):
+    - [ ] Given `remove --all --network [--yes]` on a network, then it first stops on a single-site install with "This is not a multisite network." (exit 1, nothing written), then asks once, before any site is touched, "Remove the converted copies of every image on every site of this network?" (`--yes` skips it; declining writes nothing on any site).
+    - [ ] Given `--network` without `--all`, or with attachment IDs, then it stops with exit 1 and "Use --all with --network: attachment IDs belong to one site." and changes nothing.
+    - [ ] Given three sites with the plugin active on two, then it takes the sites in ID order, one switched at a time and restored in a `finally`, runs that site's own "Remove all" job (F6, that site's lock), and ends with one line per site: `Site <id> (<url>): <n> images done`, or "plugin not active on this site" (nothing written there), or `failed: <message>`. Progress lines start `Site <id>: `.
+    - [ ] Given a site whose "Remove all" lock is held by another run, then that site fails alone (logged as `network_site_failed` in its event log), the other sites are done, and the command exits 1 with "These sites failed: <ids>. See each site's event log."; otherwise it exits 0.
+    - [ ] Given a site whose probe (F1) says neither format can be made, then its copies are still removed: removing needs no encoder, so the `remove` mode does not check the probe (§6.11 is about converting).
+    - [ ] Given the command is run, then only recorded copies and our strays are removed, inside the uploads base (§13); every original is byte for byte the same (§6.1), and `.webp`/`.avif` files next to images we never handled stay.
+    - States: empty (a network with no copies: every active site shows "0 images done", exit 0); error (above); permission (as above: WP-CLI only, no web route or screen). No `--dry-run`, as for `remove --all`.
 11. **F11. The "Not covered" list names the custom HTML widget (v0.2).** Screen → "Not covered".
     - [ ] Given the screen, when the owner opens "Not covered", then the list also says that images in a Custom HTML widget stay as the owner wrote them (§15.6), in the same plain words as the other entries.
     - [ ] Given a Custom HTML widget with an image, when its page renders, then the image is not wrapped (this is the §15.6 behaviour, kept; a test fixes it so the text cannot become untrue).
@@ -219,7 +227,7 @@ How these were chosen: from what people type (research file), not measured; no k
 | 15 | `Rest\Routes` | REST routes for the screen | C4 |
 | 16 | `Cli\Command` | `wp webp-avif` | 5, 7, 12 |
 | 17 | `Core\DiagnosticFacts` | This plugin's facts for the Copy diagnostics block (C8: `Core\Diagnostics` turns sections into text and Site Health fields) | C8, 1, 8, 9 |
-| 18 | **v0.2** `Cli\NetworkRunner` | For F10: lists the sites, switches to each, calls 7 and 1 for it, restores the site, and returns one summary row per site. It stores nothing of its own: each site's run state is its `perfconv_run` | 7, 1, 16 |
+| 18 | **v0.2** `Cli\NetworkRunner` | For F10: lists the sites, switches to each, calls 7 and 1 for it (or 12 for "Remove all", which skips the probe), restores the site, and returns one summary row per site. It stores nothing of its own: each site's run state is its `perfconv_run` | 7, 1, 12, 16 |
 | 19 | `Admin\AttachmentLinks` | "Remove converted files" on the Media row and on the attachment's own screen (F6); both links use one URL | C3, 12, 14 |
 
 **v0.2 design.** `Cli\Command` (16) gains the `--network` flag and hands the work to `Cli\NetworkRunner` (18). The runner never holds more than one site switched at a time, restores the site in a `finally`, and takes each site's job lock (C5) so two runs on one site cannot overlap. It reads the site list with `get_sites()` in pages, so a network of thousands of sites does not load every site at once. F11 changes only the text of `Admin\Screen` (14). No new option, meta key, table, route or hook; the Data table above is unchanged, so uninstall (§14) is unchanged.
@@ -315,6 +323,7 @@ Converted files live next to the original with `.webp` and `.avif` appended to t
 | F10 (v0.2) | WP-CLI test: kill after the second site's first image, run again | resumes per site; no repeat; finished sites passed |
 | F10 (v0.2) | WP-CLI test: `--network` on a single site; `--dry-run`; `status --network` | refused with the message; nothing written; counts match each site's record |
 | F10, §6.1 (v0.2) | PHPUnit `OriginalsUntouchedTest` extended to every site of the fixture network | hashes identical |
+| F10, §15.9 (v0.2) | PHPUnit `NetworkRemoveTest` on the multisite suite: three sites after `convert --network`, one inactive, one with a held lock, one whose probe says no; IDs or no `--all` with `--network`; a declined confirmation; a single site | copies and records gone on active sites; inactive site untouched; originals' sha1 unchanged and a foreign `.webp` kept; locked site fails alone, exit 1; probe ignored; the refusal messages; no site switched when declined; starting site restored |
 | F10 (v0.2) | check that `get_current_blog_id()` is the starting site after the command, including after a failing site | the starting site is restored |
 | F11 (v0.2) | PHPUnit `RewriterPageTest` case for `widget_custom_html_content`; e2e: the "Not covered" list text | not wrapped; the list names the custom HTML widget |
 | F5 (v0.2) | the Playwright WooCommerce gallery spec must run with `WOOCOMMERCE=on` in the nightly job, not skip (§15.5) | the case in §15.5 is answered |
