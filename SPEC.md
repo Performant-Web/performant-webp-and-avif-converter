@@ -128,7 +128,7 @@ How these were chosen: from what people type (research file), not measured; no k
 | **v0.2** WP-CLI over a whole multisite network: `wp webp-avif convert --network` and `status --network` (the "network-wide bulk" §11 leaves out of v0.1) | yes | F10 |
 | **v0.2** The "Not covered" list names the custom HTML widget (§15.6) | yes | F11 |
 
-**Decided by Mike (#113, 2027-01-01):** `remove --network` is in v0.2 (see §15.9); a network-admin screen for network-wide bulk is not now (it needs a network option, so it would change uninstall; revisit after `convert --network` ships and someone asks). **Left to Mike's decision** (see the pull request): a strip-EXIF option; converting `/themes` and `/plugins` images; server rewrite rules. The "Not doing (v1)" list above stands.
+**Decided by Mike (#113, 2027-01-01):** `remove --network` is in v0.2 (see §15.9); a network-admin screen for network-wide bulk is not now (it needs a network option, so it would change uninstall; revisit after `convert --network` ships and someone asks). **Settled, not open:** a strip-EXIF option (no, §15.4); converting `/themes` and `/plugins` images and server rewrite rules ("Not doing (v1)" above, and the §4 parity table). The "Not doing (v1)" list above stands.
 
 ## 8. User flows and acceptance criteria
 
