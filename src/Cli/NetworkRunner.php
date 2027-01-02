@@ -11,7 +11,7 @@ use Performant\ImageConversion\Capability\Probe;
 use Performant\ImageConversion\Core\Events;
 
 /**
- * Switches to each site, runs a callback there and returns one summary row per site. It stores nothing of its
+ * Switches to each site, runs a callback there (convert, dry run, status or "Remove all") and returns one summary row per site. It stores nothing of its
  * own: the callback uses the site's own job, lock and run state. Loaded only by Cli\Command.
  */
 final class NetworkRunner {
@@ -35,7 +35,7 @@ final class NetworkRunner {
 	/**
 	 * Runs $per_site on every site, in site ID order.
 	 *
-	 * @param string   $mode     "convert", "dry-run" or "status".
+	 * @param string   $mode     "convert", "dry-run", "remove" or "status". Only convert and dry-run need an encoder.
 	 * @param callable $per_site Called as ( int $site_id ): array with any of done, skipped, left, failed, message.
 	 * @return array<int, array<string, mixed>> One row per site.
 	 */
@@ -81,7 +81,7 @@ final class NetworkRunner {
 				$row['message'] = __( 'plugin not active on this site', 'performant-webp-and-avif-converter' );
 				return $row;
 			}
-			if ( 'status' !== $mode && ! Probe::can( 'webp' ) && ! Probe::can( 'avif' ) ) {
+			if ( in_array( $mode, array( 'convert', 'dry-run' ), true ) && ! Probe::can( 'webp' ) && ! Probe::can( 'avif' ) ) {
 				$row['state']   = 'cannot';
 				$row['failed']  = true;
 				$row['message'] = Probe::sentence( Probe::result() );
@@ -102,7 +102,11 @@ final class NetworkRunner {
 	 * @return array<string, mixed> The row.
 	 */
 	private function call( array $row, string $mode, callable $per_site ): array {
-		$row['state'] = 'convert' === $mode ? 'converted' : $mode;
+		$states       = array(
+			'convert' => 'converted',
+			'remove'  => 'removed',
+		);
+		$row['state'] = $states[ $mode ] ?? $mode;
 		try {
 			$result = $per_site( $row['site_id'] );
 			foreach ( array( 'done', 'skipped', 'left' ) as $key ) {

@@ -39,6 +39,22 @@ final class Command {
 	private bool $network = false;
 
 	/**
+	 * Seconds to wait for another run's lock before giving up.
+	 *
+	 * @var int
+	 */
+	private int $lock_max;
+
+	/**
+	 * WP-CLI makes the command with no arguments; tests pass a shorter lock wait.
+	 *
+	 * @param int $lock_max Seconds to wait for a held lock.
+	 */
+	public function __construct( int $lock_max = self::LOCK_MAX ) {
+		$this->lock_max = max( 0, $lock_max );
+	}
+
+	/**
 	 * Converts the Media Library. A run that was interrupted is continued.
 	 *
 	 * ## OPTIONS
@@ -136,6 +152,9 @@ final class Command {
 	 * [--all]
 	 * : Remove the copies of every image.
 	 *
+	 * [--network]
+	 * : With --all, on a multisite network, remove the copies on each site in turn and end with one line per site.
+	 *
 	 * [--yes]
 	 * : Do not ask before --all.
 	 *
@@ -143,10 +162,13 @@ final class Command {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function remove( $args = array(), $assoc_args = array() ): void {
+		if ( ! empty( $assoc_args['network'] ) ) {
+			$this->remove_network( empty( $assoc_args['all'] ) || array() !== $args, $assoc_args );
+			return;
+		}
 		if ( ! empty( $assoc_args['all'] ) ) {
 			WP_CLI::confirm( 'Remove the converted copies of every image?', $assoc_args );
-			Remover::start_all();
-			$status = $this->drive( Remover::JOB );
+			$status = $this->remove_all_here();
 			WP_CLI::success( sprintf( 'Removed the copies of %d images.', $status['done'] ) );
 			return;
 		}
@@ -188,7 +210,52 @@ final class Command {
 			);
 			return;
 		}
-		$rows   = ( new NetworkRunner() )->run( 'convert', fn( int $id ): array => $this->convert_site( $id ) );
+		$rows = ( new NetworkRunner() )->run( 'convert', fn( int $id ): array => $this->convert_site( $id ) );
+		if ( $this->print_sites( $rows, "See each site's Skipped list." ) ) {
+			WP_CLI::success( sprintf( 'Converted %d sites.', count( wp_list_filter( $rows, array( 'state' => 'converted' ) ) ) ) );
+		}
+	}
+
+	/**
+	 * Runs "Remove all" on every site after one confirmation, then prints one line per site.
+	 *
+	 * @param bool                 $not_all    Whether --all is missing or IDs were given.
+	 * @param array<string,string> $assoc_args Flags, for --yes.
+	 */
+	private function remove_network( bool $not_all, array $assoc_args ): void {
+		$this->require_network();
+		if ( $not_all ) {
+			WP_CLI::error( 'Use --all with --network: attachment IDs belong to one site.' );
+			return;
+		}
+		WP_CLI::confirm( 'Remove the converted copies of every image on every site of this network?', $assoc_args );
+		$rows = ( new NetworkRunner() )->run(
+			'remove',
+			fn( int $id ): array => $this->on_site( $id, fn(): array => array( 'done' => $this->remove_all_here()['done'] ) )
+		);
+		if ( $this->print_sites( $rows, "See each site's event log." ) ) {
+			WP_CLI::success( sprintf( 'Removed the copies on %d sites.', count( wp_list_filter( $rows, array( 'state' => 'removed' ) ) ) ) );
+		}
+	}
+
+	/**
+	 * Starts and drives "Remove all" on the current site.
+	 *
+	 * @return array{state:string, done:int, skipped:int, total:int}
+	 */
+	private function remove_all_here(): array {
+		Remover::start_all();
+		return $this->drive( Remover::JOB );
+	}
+
+	/**
+	 * Prints one summary line per site and, when any failed, stops with exit 1.
+	 *
+	 * @param array<int, array<string, mixed>> $rows  NetworkRunner rows.
+	 * @param string                           $where Where to look for the reasons.
+	 * @return bool Whether every site finished.
+	 */
+	private function print_sites( array $rows, string $where ): bool {
 		$failed = array();
 		foreach ( $rows as $row ) {
 			WP_CLI::log( sprintf( 'Site %1$d (%2$s): %3$s', $row['site_id'], $row['url'], $this->summary( $row ) ) );
@@ -197,10 +264,10 @@ final class Command {
 			}
 		}
 		if ( $failed ) {
-			WP_CLI::error( sprintf( "These sites failed: %s. See each site's Skipped list.", implode( ', ', $failed ) ) );
-			return;
+			WP_CLI::error( sprintf( 'These sites failed: %1$s. %2$s', implode( ', ', $failed ), $where ) );
+			return false;
 		}
-		WP_CLI::success( sprintf( 'Converted %d sites.', count( wp_list_filter( $rows, array( 'state' => 'converted' ) ) ) ) );
+		return true;
 	}
 
 	/**
@@ -216,6 +283,8 @@ final class Command {
 				return 'cannot convert here: ' . $row['message'];
 			case 'failed':
 				return 'failed: ' . $row['message'];
+			case 'removed':
+				return sprintf( '%d images done', $row['done'] );
 		}
 		return sprintf( '%1$d done, %2$d skipped, %3$d left', $row['done'], $row['skipped'], $row['left'] );
 	}
@@ -275,22 +344,15 @@ final class Command {
 	 * @return array<string, mixed> A NetworkRunner row result.
 	 */
 	private function convert_site( int $site_id ): array {
-		$this->prefix  = sprintf( 'Site %d: ', $site_id );
-		$this->network = true;
-		$before        = $this->failures();
-		try {
-			$started = BulkRun::start();
-			if ( is_wp_error( $started ) ) {
-				return array(
-					'failed'  => true,
-					'message' => $started->get_error_message(),
-				);
-			}
-			$status = $this->drive( BulkRun::JOB );
-		} finally {
-			$this->prefix  = '';
-			$this->network = false;
+		$before  = $this->failures();
+		$started = BulkRun::start();
+		if ( is_wp_error( $started ) ) {
+			return array(
+				'failed'  => true,
+				'message' => $started->get_error_message(),
+			);
 		}
+		$status = $this->on_site( $site_id, fn(): array => $this->drive( BulkRun::JOB ) );
 		$result = array(
 			'done'    => $status['done'],
 			'skipped' => $status['skipped'],
@@ -301,6 +363,24 @@ final class Command {
 			$result['message'] = 'done' === $status['state'] ? 'could not write converted files' : 'the run ended ' . $status['state'];
 		}
 		return $result;
+	}
+
+	/**
+	 * Calls $work with the "Site <id>: " prefix and the --network lock rule, both reset afterwards.
+	 *
+	 * @param int      $site_id Site ID.
+	 * @param callable $work    What to do on the current site.
+	 * @return mixed What $work returns.
+	 */
+	private function on_site( int $site_id, callable $work ) {
+		$this->prefix  = sprintf( 'Site %d: ', $site_id );
+		$this->network = true;
+		try {
+			return $work();
+		} finally {
+			$this->prefix  = '';
+			$this->network = false;
+		}
 	}
 
 	/**
@@ -351,7 +431,7 @@ final class Command {
 			$status = Jobs::status( $name );
 			if ( $status['updated'] === $before['updated'] && $status['cursor'] === $before['cursor'] && $status['done'] === $before['done'] && $this->active( $status ) ) {
 				// Another process holds the lock.
-				if ( $waited >= self::LOCK_MAX ) {
+				if ( $waited >= $this->lock_max ) {
 					if ( $this->network ) {
 						throw new \RuntimeException( 'another run holds the lock' );
 					}

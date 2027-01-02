@@ -129,6 +129,24 @@ class NetworkRunnerTest extends WP_UnitTestCase {
 		$this->assertSame( array( $this->ids[0], $this->ids[2] ), $calls );
 	}
 
+	public function test_remove_mode_runs_where_the_probe_says_no(): void {
+		switch_to_blog( $this->ids[1] );
+		set_transient( Probe::TRANSIENT, $this->probe( false ), HOUR_IN_SECONDS );
+		restore_current_blog();
+		$calls = array();
+		$rows  = ( new NetworkRunner() )->run(
+			'remove',
+			function ( int $id ) use ( &$calls ): array {
+				$calls[] = $id;
+				return array( 'done' => 3 );
+			}
+		);
+		$this->assertSame( $this->ids, $calls );
+		$this->assertSame( 'removed', $rows[1]['state'] );
+		$this->assertFalse( $rows[1]['failed'] );
+		$this->assertSame( 3, $rows[1]['done'] );
+	}
+
 	public function test_throwing_callback_is_logged_and_site_restored(): void {
 		$start = get_current_blog_id();
 		$rows  = ( new NetworkRunner() )->run(
