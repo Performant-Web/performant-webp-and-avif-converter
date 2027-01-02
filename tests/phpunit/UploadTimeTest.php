@@ -186,7 +186,6 @@ class UploadTimeTest extends WP_UnitTestCase {
 			}
 		}
 		imagejpeg( $image, $path, 90 );
-		imagedestroy( $image );
 	}
 
 	/**
